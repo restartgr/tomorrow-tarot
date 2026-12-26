@@ -185,10 +185,16 @@ function forecast(r, dom, k, half) {
   const ms = half ? r.months.slice(0, 6) : r.months.slice(6), i = E.DOM.indexOf(dom), f = face(k);
   const hi = ms.reduce((a, b) => b.score[dom] > a.score[dom] ? b : a), lo = ms.reduce((a, b) => b.score[dom] < a.score[dom] ? b : a);
   const tr = r.transits.filter(t => t.domain === dom && (half ? t.day < 183 : t.day >= 183)), mn = m => `${m.y} 年 ${m.m} 月`;
-  const out = [['塔羅', `${cname(k)}，${f.kw}。${f[dom]}`]];
-  out.push(half ? ['八字', `最順的是 ${mn(hi)}，流月${hi.god}：${T.god[hi.god][i]}` + (lo.iso !== hi.iso ? `${mn(lo)}放慢腳步。` : '')] : ['八字', `流年${r.year.gz}（${r.year.animal}年）對你是${r.year.god}：${T.god[r.year.god][i]}後半年以 ${mn(hi)}較有利，${mn(lo)}宜保守。`]);
+  const card = CARDS[k.id], suit = T.suitDom[card.major ? 'major' : card.suit][i];
+  const out = [['塔羅', `${cname(k)}，${f.kw}。${f[dom]}${suit}${f.tone >= 1 ? T.tone.good : f.tone >= 0 ? T.tone.mid : T.tone.low}${k.rev ? T.rev : ''}`]];
+  out.push(half ? ['八字', `最順的是 ${mn(hi)}，流月${hi.god}：${T.god[hi.god][i]}` + (lo.iso !== hi.iso ? `${mn(lo)}走${lo.god}，分數落到 ${lo.score[dom].toFixed(1)}，是這半年最需要放慢的時候，重大決定盡量避開。` : '')] : ['八字', `流年${r.year.gz}（${r.year.animal}年）對你是${r.year.god}：${T.god[r.year.god][i]}後半年以 ${mn(hi)}較有利，${mn(lo)}走${lo.god}，宜保守。`]);
   const groups = Object.values(tr.reduce((a, t) => { const g = t.planet + t.name; (a[g] ??= { ...t, days: [] }).days.push(ymd(t.date)); return a; }, {})).slice(0, 2);
   out.push(['星象', tr.length ? groups.map(t => `${t.days.join('、')}前後，行運${E.PLANETS[t.planet]}與你的本命${{ career: '太陽', love: '金星', growth: '水星' }[dom]}形成${t.name}：${T.transit[t.planet][dom][t.kind]}`).join('') : T.calm[dom]]);
+  // 走勢與做法
+  const avg = a => a.reduce((s, m) => s + m.score[dom], 0) / a.length, d = avg(ms.slice(3)) - avg(ms.slice(0, 3)), span = half ? ['前三個月', '後三個月'] : ['第七到九個月', '最後三個月'];
+  out.push(['走勢', `${span[0]}平均 ${avg(ms.slice(0, 3)).toFixed(1)} 分，${span[1]}平均 ${avg(ms.slice(3)).toFixed(1)} 分，` + (d > .3 ? '越往後越順。前段先準備、練習、鋪路，不必因為起步慢而懷疑方向。' : d < -.3 ? '前段比較有力。想推動的事趁早開始，後段留給收尾和調整。' : '前後差不多。與其等待時機，不如維持固定的投入。')]);
+  const g = half ? hi.god : r.year.god, e = half ? r.bz.good[0] : r.bz.good[1];
+  out.push(['做法', T.act[g][i] + T.elDom[e][i]]);
   return out;
 }
 let plain = '';
@@ -202,6 +208,7 @@ function renderFull(rd) {
   if (di.chongDay) notes.push('明天日支與你的日支相沖，行程多留緩衝，說話放軟。'); else if (di.heDay) notes.push('明天日支與你的日支相合，適合協調、談合作。');
   if (di.chongYear) notes.push(`明天沖你的生肖（${r.bz.animal}），重要文件多檢查一次。`);
   const astro = di.hits.length ? di.hits.map(h => `行運${E.PLANETS[h.t]}與本命${E.PLANETS[h.n]}${h.name}`).join('、') + (di.hits[0].kind === 'hard' ? '，有些張力，先處理最棘手的事。' : '，氣氛順暢，適合開口與表達。') : '行星與你的本命盤沒有緊密相位，情緒平穩。';
+  const parts = [['工作', 'career'], ['感情', 'love'], ['財運', 'money'], ['精力', 'energy']].map(([n, x]) => [n, sc[x], T.dayPart[x][sc[x] < 2.75 ? 0 : sc[x] < 3.75 ? 1 : 2]]);
   const L = r.lucky, main = T.color[L.el][L.seed % 3], avoid = T.color[L.avoid].map(c => c[0]).join('、');
   const o = w && dress(p, r, w, k[0]), ink = inkOn(main[1]);
   const wxHtml = w ? `<div class="wx"><b>${w.manual ? '' : sky(w.code) + '　'}${Math.round(w.min)} 到 ${Math.round(w.max)}°C</b></div><p>${esc(p.now.name)}${w.manual ? '，依你輸入的氣溫' : `，體感 ${Math.round(w.fmin)} 到 ${Math.round(w.fmax)}°C，降雨機率 ${w.rain}%，最大風速 ${Math.round(w.wind)} km/h，紫外線指數 ${Math.round(w.uv)}`}。</p>`
@@ -215,8 +222,9 @@ function renderFull(rd) {
 <section class="band day"><div class="card">${Art.card(CARDS[k[0].id], k[0].rev)}</div><div class="txt"><p class="pos">${d.y} 年 ${d.m} 月 ${d.d} 日，星期${d.w}　農曆${di.lunar}${di.jieqi ? '　' + di.jieqi : ''}</p><h2>${mood}</h2>
 <p class="lead">${cname(k[0])}：${f0.day}</p>${rd.q ? wrap('你問', `「${esc(rd.q)}」　牌給的關鍵字是${f0.kw}。`) : ''}
 <div class="bars">${bar('整體', sc.all)}${bar('工作', sc.career)}${bar('感情', sc.love)}${bar('財運', sc.money)}${bar('精力', sc.energy)}</div>
-${wrap('八字', notes.join(''))}${wrap('星象', `${astro}月亮走到${E.SIGNS[di.moon.sign]}座。`)}
+${wrap('八字', notes.join('') + T.act[ge][0])}${wrap('星象', `${astro}月亮走到${E.SIGNS[di.moon.sign]}座。`)}
 <p class="facts"><span><b>宜</b>${di.yi.join('、')}</span><span><b>忌</b>${di.ji.join('、')}</span></p></div></section>
+<section class="band" id="parts"><h2>明天各方面怎麼過</h2><div class="pair">${parts.map(x => `<div class="sub"><h3>${x[0]}　${x[1].toFixed(1)}</h3><p>${x[2]}</p></div>`).join('')}</div></section>
 <section class="band" id="wear-band" style="background:${main[1]};color:${ink}"><div class="lucky"><div class="txt"><h2>明天的幸運色<span>${main[0]}</span></h2><p>你的喜用五行是${el(bz.good)}，明天以${E.EL[L.el]}最能幫上忙。少用${E.EL[L.avoid]}系的${avoid}。</p><p class="facts"><span><b>幸運數字</b>${L.nums.join('、')}</span><span><b>方位</b>${L.dir}</span><span><b>時段</b>${L.hours.map(h => h.t).join('、')}</span></p>${wxHtml}</div>
 ${o ? `<div class="outfit">${o.svg}</div>` : ''}</div>${o ? `<dl class="wearlist">${o.list.map(x => `<div><i style="background:${x[2][1]}"></i><span><dt>${x[0]}，${x[2][0]}</dt><dd>${x[1]}</dd></span></div>`).join('')}</dl><div class="sub">${o.tips.map(t => `<p>${t}</p>`).join('')}</div>` : ''}</section>
 <section class="band paper"><h2>你的八字與星盤</h2><div class="chart"><div class="txt"><div class="pillars ${bz.pillars.length === 3 ? 'p3' : ''}">${bz.pillars.map((x, i) => `<div class="${i === 2 ? 'me' : ''}">${'年月日時'[i]}柱<b>${x[0]}<br>${x[1]}</b>${bz.gods[i]}</div>`).join('')}</div>
@@ -225,7 +233,7 @@ ${o ? `<div class="outfit">${o.svg}</div>` : ''}</div>${o ? `<dl class="wearlist
 <ul class="planets">${signs.map(x => `<li><b>${x[0]}</b><span>${x[1]}</span><span>${x[2]}</span></li>`).join('')}</ul></div></section>
 ${doms.map(({ dom, a, b, ta, tb }) => { const hi = best(dom), lo = worst(dom); return `<section class="band dom"><h2>${DOMN[dom]}：${hi.m} 月最旺，${lo.m} 月保守</h2><div class="months" role="img" aria-label="${DOMN[dom]}十二個月運勢，${r.months.map(m => m.m + '月' + m.score[dom]).join('，')}">${r.months.map(m => `<div class="${m === hi ? 'hi' : m === lo ? 'lo' : ''}">${m.score[dom].toFixed(1)}<i style="--v:${m.score[dom]}"></i><span>${m.m}<em>月</em></span></div>`).join('')}</div><div class="pair">${part('半年內', a, ta)}${part('一年內', b, tb)}</div></section>`; }).join('')}
 <section class="band paper txt"><h2>一年裡要留意的日子</h2>${wrap('水星逆行', r.retro.map(x => `${ymd(x[0])} 至 ${md(x[1])}`).join('；') + '。簽約、購買電子產品和重要訊息多確認一次。')}${E.DOM.map(x => wrap(DOMN[x] + '把握', `${best(x).y} 年 ${best(x).m} 月，${T.god[best(x).god][E.DOM.indexOf(x)]}`)).join('')}</section>${ending}`;
-  plain = [`明日塔羅 ${ymd(rd.tomorrow)}`, mood, `${cname(k[0])}：${f0.day}`, `整體 ${sc.all}／工作 ${sc.career}／感情 ${sc.love}／財運 ${sc.money}／精力 ${sc.energy}`, `幸運色 ${main[0]}，數字 ${L.nums.join('、')}，方位 ${L.dir}`, ...(o ? ['', '穿搭', ...o.list.map(x => `${x[0]}（${x[2][0]}）：${x[1]}`)] : []), ...doms.flatMap(x => ['', `${DOMN[x.dom]} 半年`, ...x.ta.map(t => t.join('：')), `${DOMN[x.dom]} 一年`, ...x.tb.map(t => t.join('：'))])].join('\n');
+  plain = [`明日塔羅 ${ymd(rd.tomorrow)}`, mood, `${cname(k[0])}：${f0.day}`, `整體 ${sc.all}／工作 ${sc.career}／感情 ${sc.love}／財運 ${sc.money}／精力 ${sc.energy}`, ...parts.map(x => `${x[0]}：${x[2]}`), `幸運色 ${main[0]}，數字 ${L.nums.join('、')}，方位 ${L.dir}`, ...(o ? ['', '穿搭', ...o.list.map(x => `${x[0]}（${x[2][0]}）：${x[1]}`)] : []), ...doms.flatMap(x => ['', `${DOMN[x.dom]} 半年`, ...x.ta.map(t => t.join('：')), `${DOMN[x.dom]} 一年`, ...x.tb.map(t => t.join('：'))])].join('\n');
   const redo = nw => { rd.wx = nw; if (nw.date) rd.tomorrow = nw.date; const h = store.get('history', []); store.set('history', h.map(x => x.id === rd.id ? rd : x)); renderFull(rd); $('wear-band').scrollIntoView(); };
   $('mform')?.addEventListener('submit', e => { e.preventDefault(); const a = parseFloat($('mmin').value), b = parseFloat($('mmax').value); if (Number.isNaN(a + b)) return; const lo = Math.min(a, b), hi = Math.max(a, b), rn = $('mrain').checked; redo({ manual: true, code: rn ? 61 : 1, min: lo, max: hi, fmin: lo, fmax: hi, rain: rn ? 80 : 0, wind: 10, uv: 3 }); });
   $('result').querySelector('[data-a=retry]')?.addEventListener('click', async e => { e.target.textContent = '查詢中'; try { redo(await getWeather(p.now)); } catch { e.target.textContent = '還是連不上，再試一次'; } });
@@ -241,7 +249,7 @@ function renderCards(rd) {
     if (rv * 2 > k.length) sum.push('逆位偏多，力量多半卡在內在，先調整自己的步調。');
     const last = k[k.length - 1]; sum.push(`走向落在${cname(last)}：${face(last).day}`);
   }
-  $('result').innerHTML = `<section class="band"><div class="txt"><h2>${head}</h2>${rd.q ? `<p class="lead">你問「${esc(rd.q)}」</p>` : ''}${sum.map(s => `<p>${s}</p>`).join('')}</div><div class="cards">${k.map((c, i) => { const f = face(c); return `<div class="part"><div>${Art.card(CARDS[c.id], c.rev)}</div><div class="sub"><p class="pos">${pos[i][0]}，${pos[i][1]}</p><h3>${cname(c)}</h3><p><b>${f.kw}</b></p><p>${f.day}</p>${k.length <= 3 ? wrap('事業', f.career) + wrap('感情', f.love) + wrap('成長', f.growth) : ''}</div></div>`; }).join('')}</div></section>${ending}`;
+  $('result').innerHTML = `<section class="band"><div class="txt"><h2>${head}</h2>${rd.q ? `<p class="lead">你問「${esc(rd.q)}」</p>` : ''}${sum.map(s => `<p>${s}</p>`).join('')}</div><div class="cards">${k.map((c, i) => { const f = face(c); return `<div class="part"><div>${Art.card(CARDS[c.id], c.rev)}</div><div class="sub"><p class="pos">${pos[i][0]}，${pos[i][1]}</p><h3>${cname(c)}</h3><p><b>${f.kw}</b></p><p>${f.day}${f.tone >= 1 ? T.tone.good : f.tone >= 0 ? T.tone.mid : T.tone.low}${c.rev ? T.rev : ''}</p>${k.length <= 3 ? wrap('事業', f.career) + wrap('感情', f.love) + wrap('成長', f.growth) : ''}</div></div>`; }).join('')}</div></section>${ending}`;
   plain = [`明日塔羅，${SPREADS[rd.key].n}`, rd.q && `問：${rd.q}`, head, ...sum, ...k.map((c, i) => `${pos[i][0]}：${cname(c)}，${face(c).kw}。${face(c).day}`)].filter(Boolean).join('\n');
 }
 $('result').addEventListener('click', async e => {

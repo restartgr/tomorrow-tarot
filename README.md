@@ -10,6 +10,7 @@
 - `js/cards.js`：78 張牌的正逆位解讀
 - `js/art.js`：牌面與穿搭插圖（原創 SVG）
 - `js/text.js`：十神、相位、星座、穿搭文字
+- `js/long.js`：長版解讀的情境與做法
 - `js/app.js`：介面
 
 使用 [lunar-javascript](https://github.com/6tail/lunar-javascript)（MIT）、[Astronomy Engine](https://github.com/cosinekitty/astronomy)（MIT）與 [Open-Meteo](https://open-meteo.com/)（CC BY 4.0）。內容僅供娛樂。

@@ -88,6 +88,7 @@ summary{cursor:pointer;min-height:36px;font-weight:700;font-size:15px}
 .months i{display:block;background:var(--blue);border-radius:5px 5px 0 0;height:calc(var(--v)*22px)}.months .hi i{background:var(--yel)}.months .lo i{background:none;border:2px solid var(--blue)}
 .months span{display:block;padding-top:4px;border-top:2px solid #f8e1d680}
 .months em{font-style:normal}
+#parts{background:var(--deep)}#parts .pair{margin-top:22px}
 .sub{display:grid;gap:8px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:36px 48px;margin-top:28px}
 .end{background:var(--red);color:#fff;display:grid;gap:16px}.end .acts button{border-color:#fff}
