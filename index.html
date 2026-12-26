@@ -22,13 +22,17 @@
   <form id="form" novalidate>
     <fieldset class="spreads"><legend>选择牌阵</legend><div id="spreads"></div></fieldset>
     <div id="person">
-      <div class="two">
-        <label>出生日期<input type="date" id="date" min="1901-01-01"></label>
-        <label>出生时间<input type="time" id="time"></label>
-      </div>
+      <fieldset class="cal"><legend>出生日期</legend>
+        <label class="check"><input type="radio" name="cal" id="cal-solar" value="solar" checked>公历</label>
+        <label class="check"><input type="radio" name="cal" id="cal-lunar" value="lunar">农历</label>
+        <input type="date" id="date" min="1901-01-01" aria-label="公历出生日期">
+        <div class="three" id="lunar" hidden><select id="ly" aria-label="农历年"></select><select id="lm" aria-label="农历月"></select><select id="ld" aria-label="农历日"></select></div>
+        <p id="date-note" aria-live="polite"></p>
+      </fieldset>
+      <label>出生时间<input type="time" id="time"></label>
       <label class="check"><input type="checkbox" id="notime">不知道出生时间（略过时柱和上升星座）</label>
       <div class="two">
-        <div class="city"><label for="born">出生城市<small>算八字和星盘</small></label><input id="born" autocomplete="off" placeholder="输入城市或区县" role="combobox" aria-expanded="false" aria-controls="born-list"><div class="list" id="born-list" role="listbox" hidden></div></div>
+        <div class="city"><label for="born">出生城市<small>算星盘</small></label><input id="born" autocomplete="off" placeholder="输入城市或区县" role="combobox" aria-expanded="false" aria-controls="born-list"><div class="list" id="born-list" role="listbox" hidden></div></div>
         <div class="city"><label for="now">明天所在城市<small>查天气和穿搭</small></label><input id="now" autocomplete="off" placeholder="输入城市，国内外都行" role="combobox" aria-expanded="false" aria-controls="now-list"><div class="list" id="now-list" role="listbox" hidden></div></div>
       </div>
       <button type="button" id="locate" class="text">明天在当前位置</button>
@@ -41,7 +45,6 @@
     <label>想问的事（可留空，写了就先回答它）<input id="q" maxlength="80" placeholder="例如 该不该接下新的职位"></label>
     <details><summary>高级设置</summary>
       <label class="check"><input type="checkbox" id="rev" checked>使用逆位牌</label>
-      <label class="check"><input type="checkbox" id="solar">八字以真太阳时校正</label>
       <button type="button" id="wipe" class="text">清除这台设备上的资料和记录</button>
     </details>
     <p id="err" role="alert"></p>

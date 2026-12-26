@@ -90,17 +90,9 @@
   }
   const solarAt = ms => { const d = new Date(ms); return L.Solar.fromYmdHms(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()); };
   function bazi(b) {
-    // 年柱、月柱看节气（历法库以东八区为准）；日柱、时柱看出生地时间
+    // 年柱、月柱看节气（历法库以东八区为准）；日柱、时柱看出生地的钟表时间（只扣夏令时，不做真太阳时换算）
     const ym = solarAt(b.utc + 288e5).getLunar().getEightChar();
-    let local = Date.UTC(b.y, b.m - 1, b.d, b.h, b.mi) - b.dst * 60000;
-    if (b.trueSolar && b.timeKnown) {
-      const t = new Date(b.utc), eq = A.Equator('Sun', t, new A.Observer(0, 0, 0), true, true).ra;
-      const gmst = A.SiderealTime(t), ut = (b.utc % 864e5) / 36e5;
-      const sun = ((gmst + b.lon / 15 - eq + 12) % 24 + 24) % 24;      // 视太阳时（小时）
-      const mean = ((ut + b.lon / 15) % 24 + 24) % 24;
-      let eot = sun - mean; if (eot > 12) eot -= 24; if (eot < -12) eot += 24;
-      local = b.utc + b.lon * 240000 + eot * 36e5;
-    }
+    const local = Date.UTC(b.y, b.m - 1, b.d, b.h, b.mi) - b.dst * 60000;
     const dh = solarAt(local).getLunar().getEightChar();
     const pillars = [ym.getYear(), ym.getMonth(), dh.getDay()];
     if (b.timeKnown) pillars.push(dh.getTime());
@@ -210,7 +202,7 @@
   function birth(f) {
     const [y, m, d] = f.date.split('-').map(Number), timeKnown = !!f.time, [h, mi] = (f.time || '12:00').split(':').map(Number);
     const tz = f.city.tz, utc = localToUtc(y, m, d, h, mi, tz);
-    return { y, m, d, h, mi, timeKnown, tz, utc, dst: dstMin(utc, y, tz), lat: f.city.lat, lon: f.city.lon, gender: f.gender, trueSolar: f.trueSolar };
+    return { y, m, d, h, mi, timeKnown, tz, utc, dst: dstMin(utc, y, tz), lat: f.city.lat, lon: f.city.lon, gender: f.gender };
   }
   function compute(f, tomorrowIso, tone, cardName) {
     const b = birth(f), nat = natal(b), bz = bazi(b), tr = transits(nat, tomorrowIso), di = tomorrow(b, bz, nat, tomorrowIso, tone);

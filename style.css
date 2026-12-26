@@ -24,7 +24,7 @@ button{min-height:44px;padding:8px 18px;border-radius:8px;border:2px solid curre
 #fan>svg:nth-child(3){transform:rotate(11deg) translate(-16%,6%)}
 form{background:var(--paper);color:var(--ink);color-scheme:light;border-radius:16px;padding:clamp(18px,2.6vw,32px);display:grid;gap:14px}
 label,.city{display:block;font-weight:700;font-size:15px;position:relative}
-input:not([type=checkbox]),select{display:block;width:100%;min-height:46px;margin-top:4px;padding:8px 12px;border:2px solid var(--ink);border-radius:8px;background:#fff8f1;font-weight:400;font-size:16px;color:var(--ink)}
+input:not([type=checkbox]):not([type=radio]),select{display:block;width:100%;min-height:46px;margin-top:4px;padding:8px 12px;border:2px solid var(--ink);border-radius:8px;background:#fff8f1;font-weight:400;font-size:16px;color:var(--ink)}
 input:disabled{opacity:.45}
 form :focus-visible{outline-color:var(--red)}
 .two,.three{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}.three{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -100,3 +100,4 @@ footer{background:var(--deep);font-size:14px;display:grid;gap:6px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media print{#home,#table,#history,.acts,footer{display:none!important}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}.part,.day,.pillars{break-inside:avoid}}
 @media(max-width:600px){.city label small{display:block;margin:0}}
+.cal .check{display:inline-flex;margin-right:20px}#date-note{margin:6px 0 0;font-size:14px}#lunar[hidden]{display:none}#lunar{grid-template-columns:1.3fr 1fr 1fr;gap:8px}#lunar select{padding:8px 6px}

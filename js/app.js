@@ -90,7 +90,33 @@ $('locate').onclick = () => {
   }, () => { $('locate').textContent = '明天在当前位置'; $('err').textContent = '没有取得位置，请直接输入城市。'; }, { timeout: 10000 });
 };
 
-const FIELDS = ['date', 'time', 'gender', 'wear', 'occ', 'q'], CHECKS = ['notime', 'rev', 'solar'];
+// 出生日期可填公历或农历；内部一律存公历，农历用三个下拉选单换算过去
+const isLunar = () => $('cal-lunar').checked, opt = (v, t) => `<option value="${v}">${t}</option>`;
+const lunarDays = ['初一', '初二', '初三', '初四', '初五', '初六', '初七', '初八', '初九', '初十', '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九', '二十', '廿一', '廿二', '廿三', '廿四', '廿五', '廿六', '廿七', '廿八', '廿九', '三十'];
+const lunarMonth = m => (m < 0 ? '闰' : '') + ['正', '二', '三', '四', '五', '六', '七', '八', '九', '十', '冬', '腊'][Math.abs(m) - 1] + '月';
+$('ly').innerHTML = opt('', '年') + Array.from({ length: new Date().getFullYear() - 1900 }, (_, i) => new Date().getFullYear() - i).map(y => opt(y, y + ' 年')).join('');
+function lunarOptions(m = $('lm').value, d = $('ld').value) {
+  const y = +$('ly').value, ms = y ? LunarYear.fromYear(y).getMonthsInYear() : Array.from({ length: 12 }, (_, i) => ({ getMonth: () => i + 1, getDayCount: () => 30 }));
+  $('lm').innerHTML = opt('', '月') + ms.map(x => opt(x.getMonth(), lunarMonth(x.getMonth()))).join('');
+  $('lm').value = ms.some(x => x.getMonth() === +m) ? m : '';
+  const n = ms.find(x => x.getMonth() === +$('lm').value)?.getDayCount() || 30;
+  $('ld').innerHTML = opt('', '日') + lunarDays.slice(0, n).map((t, i) => opt(i + 1, t)).join('');
+  $('ld').value = +d >= 1 && +d <= n ? d : '';
+}
+const toLunar = iso => { const [y, m, d] = iso.split('-').map(Number); return Solar.fromYmd(y, m, d).getLunar(); };
+function dateNote() {
+  const v = $('date').value, ok = /^\d{4}-/.test(v) && v >= '1901-01-01', l = ok && toLunar(v), [y, m, d] = v.split('-').map(Number);
+  $('date').hidden = isLunar(); $('lunar').hidden = !isLunar();
+  $('date-note').textContent = !ok ? '' : isLunar() ? `公历是 ${y} 年 ${m} 月 ${d} 日` : `农历是 ${l.getYear()} 年${lunarMonth(l.getMonth())}${lunarDays[l.getDay() - 1]}`;
+}
+function fillLunar() { const v = $('date').value; if (!v || v < '1901-01-01') return lunarOptions(); const l = toLunar(v); $('ly').value = l.getYear(); lunarOptions(String(l.getMonth()), String(l.getDay())); }
+$('lunar').addEventListener('change', () => {
+  lunarOptions(); const [y, m, d] = ['ly', 'lm', 'ld'].map(i => +$(i).value);
+  $('date').value = y && m && d ? Lunar.fromYmd(y, m, d).getSolar().toYmd() : ''; dateNote();
+});
+$('date').addEventListener('input', dateNote);
+for (const i of ['cal-solar', 'cal-lunar']) $(i).addEventListener('change', () => { if (isLunar()) fillLunar(); dateNote(); });
+const FIELDS = ['date', 'time', 'gender', 'wear', 'occ', 'q'], CHECKS = ['notime', 'rev', 'cal-lunar'];
 const saveForm = () => store.set('form', { ...Object.fromEntries(FIELDS.map(i => [i, $(i).value])), ...Object.fromEntries(CHECKS.map(i => [i, $(i).checked])), city, spread: spreadKey() });
 function loadForm() {
   const f = store.get('form'); if (f) {
@@ -98,9 +124,9 @@ function loadForm() {
     for (const k of ['born', 'now']) if (f.city?.[k]) { city[k] = f.city[k]; $(k).value = city[k].name; }
     if (SPREADS[f.spread]) $('sp-' + f.spread).checked = true;
   }
-  syncForm();
+  fillLunar(); dateNote(); syncForm();
 }
-$('wipe').onclick = () => { ['form', 'history', 'pass'].forEach(k => { try { localStorage.removeItem('tarot.' + k); } catch { } }); $('form').reset(); city.born = city.now = null; syncForm(); drawHistory(); };
+$('wipe').onclick = () => { ['form', 'history', 'pass'].forEach(k => { try { localStorage.removeItem('tarot.' + k); } catch { } }); $('form').reset(); city.born = city.now = null; fillLunar(); dateNote(); syncForm(); drawHistory(); };
 
 /* ---------- 天气 ---------- */
 async function getWeather(c) {
@@ -122,10 +148,10 @@ $('form').addEventListener('submit', e => {
   let profile = null;
   if (key === 'full') {
     const d = $('date').value;
-    if (!d || d > today() || d < '1901-01-01') { err('请填写出生日期。'); return $('date').focus(); }
+    if (!d || d > today() || d < '1901-01-01') { err('请填写出生日期。'); return $(isLunar() ? 'ly' : 'date').focus(); }
     if (!$('notime').checked && !$('time').value) { err('请填写出生时间，或勾选不知道出生时间。'); return $('time').focus(); }
     for (const k of ['born', 'now']) if (!city[k]) { err(k === 'born' ? '请从列表选择出生城市。' : '请从列表选择明天所在城市。'); return $(k).focus(); }
-    profile = { date: d, time: $('notime').checked ? '' : $('time').value, city: city.born, now: city.now, gender: $('gender').value, wear: $('wear').value, occ: $('occ').value, trueSolar: $('solar').checked };
+    profile = { date: d, time: $('notime').checked ? '' : $('time').value, city: city.born, now: city.now, gender: $('gender').value, wear: $('wear').value, occ: $('occ').value };
   }
   err(''); saveForm();
   S = { key, q: $('q').value.trim(), profile, picks: [], rev: $('rev').checked, wx: profile ? getWeather(profile.now).catch(() => null) : Promise.resolve(null) };
@@ -218,7 +244,7 @@ const aiBox = () => window.TAROT_API ? `<section class="band paper" id="ai"><h2>
 const rich = s => esc(s).split(/\n{2,}/).map(b => b.split('\n').map(l => l.startsWith('#') ? `<h3>${l.replace(/^#+\s*/, '')}</h3>` : /^[-*] /.test(l) ? `<p class="li">${l.slice(2)}</p>` : l.trim() ? `<p>${l}</p>` : '').join('')).join('').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 const AIERR = { passcode: '通行码不对。', locked: '试错太多次，十分钟后再试。', quota: '今天的次数用完了，明天再来。', busy: '正在生成其他解读，稍等一下再按。', model: '模型暂时没有回应，请稍后再试。' };
 // 深度解读的写法版本；写了问题却是旧写法的，收起来并提示重新生成
-const AIV = 3, saved = rd => rd.q && rd.aiv !== AIV ? `<p><b>这篇是旧写法，会把你的问题和明天混在一起。点“重新生成”，会用同样的牌只回答你的问题。</b></p><details><summary>看旧内容</summary>${rich(rd.ai)}</details>` : rich(rd.ai);
+const AIV = 4, saved = rd => (rd.q && rd.aiv !== AIV) || rd.profile?.trueSolar && rd.aiv !== AIV ? `<p><b>这篇是旧版写的，可能用了真太阳时的八字，或把你的问题和明天混在一起。点“重新生成”，会用同样的牌重写。</b></p><details><summary>看旧内容</summary>${rich(rd.ai)}</details>` : rich(rd.ai);
 function bindAI(rd, facts) {
   if (!$('ai')) return; const out = $('ai-out'), err = $('ai-err'), go = $('ai-go');
   $('ai-pass').value = store.get('pass', ''); if (rd.ai) { out.innerHTML = saved(rd); go.textContent = '重新生成'; }
@@ -249,6 +275,7 @@ function askBox(rd, picks, r, day) {
   const a = Answer.answer(info, picks, r, day, T);
   return { info, title: a.title, text: [`问：${rd.q}`, a.title, ...a.lines.map(x => x.join('：')), ''], html: `<div class="txt" id="answer"><p class="lead">你问“${esc(rd.q)}”</p><h2>${a.title}</h2>${a.lines.map(x => wrap(...x)).join('')}${window.TAROT_API ? '<p class="note">这一段是按问题的主题、时间和问法套用规则写的。想要针对你的具体情况回答，用下面的“深度解读”。</p>' : ''}</div>` };
 }
+const lunarText = iso => { const l = toLunar(iso); return ` ${l.getYear()} 年${lunarMonth(l.getMonth())}${lunarDays[l.getDay() - 1]}`; };
 function renderFull(rd) {
   const p = rd.profile, k = rd.cards, f0 = face(k[0]), r = E.compute(p, rd.tomorrow, f0.tone, CARDS[k[0].id].name), di = r.di, d = dt(rd.tomorrow), sc = di.score, w = rd.wx;
   const mood = sc.all >= 4 ? '顺风的一天，主动出击' : sc.all >= 3.3 ? '稳中有进，挑重点做' : sc.all >= 2.6 ? '平稳的一天，按节奏走' : '放慢脚步，先照顾自己';
@@ -278,8 +305,8 @@ ${wrap('八字', notes.join('') + T.act[ge][0])}${wrap('星象', `${astro}月亮
   const wearHtml = `<section class="band" id="wear-band" style="background:${main[1]};color:${ink}"><div class="lucky"><div class="txt"><h2>明天的幸运色<span>${main[0]}</span></h2><p>你的喜用五行是${el(bz.good)}，明天以${E.EL[L.el]}最能帮上忙。少用${E.EL[L.avoid]}系的${avoid}。</p><p class="facts"><span><b>幸运数字</b>${L.nums.join('、')}</span><span><b>方位</b>${L.dir}</span><span><b>时段</b>${L.hours.map(h => h.t).join('、')}</span></p>${wxHtml}</div>
 ${o ? `<div class="outfit">${o.svg}</div>` : ''}</div>${o ? `<dl class="wearlist">${o.list.map(x => `<div><i style="background:${x[2][1]}"></i><span><dt>${x[0]}，${x[2][0]}</dt><dd>${x[1]}</dd></span></div>`).join('')}</dl><div class="sub">${o.tips.map(t => `<p>${t}</p>`).join('')}</div>` : ''}</section>`;
   const chartHtml = `<section class="band paper"><h2>你的八字与星盘</h2><div class="chart"><div class="txt"><div class="pillars ${bz.pillars.length === 3 ? 'p3' : ''}">${bz.pillars.map((x, i) => `<div class="${i === 2 ? 'me' : ''}">${'年月日时'[i]}柱<b>${x[0]}<br>${x[1]}</b>${bz.gods[i]}</div>`).join('')}</div>
-<p>日主${bz.day}${E.EL[bz.me]}，${T.day[bz.day]}</p><div class="bars">${bz.pct.map((v, i) => bar(E.EL[i], v, Math.max(...bz.pct), Math.round(v) + '%', EC[i])).join('')}</div>
-<p>身${bz.strong ? '强' : '弱'}，喜用${el(bz.good)}。${bz.luck ? `目前大运${bz.luck.gz}（${bz.luck.from}–${bz.luck.to} 年），主题是${bz.luck.god}。` : p.gender ? '' : '选择性别后可以推算大运。'}</p><p class="note">喜用以五行强弱的扶抑法简化推算${r.b.dst ? '；出生时正值夏令时间，已换回标准时间' : ''}${r.b.trueSolar && r.b.timeKnown ? '；日柱与时柱采真太阳时' : ''}。</p></div>
+${r.b.timeKnown ? `<p>按出生地钟表时间 ${pad(r.b.h)}:${pad(r.b.mi)} 排盘，公历 ${r.b.y} 年 ${r.b.m} 月 ${r.b.d} 日，农历${lunarText(p.date)}${r.b.dst ? `，当时是夏令时，已扣掉 ${r.b.dst} 分钟` : ''}。</p>` : ''}<p>日主${bz.day}${E.EL[bz.me]}，${T.day[bz.day]}</p><div class="bars">${bz.pct.map((v, i) => bar(E.EL[i], v, Math.max(...bz.pct), Math.round(v) + '%', EC[i])).join('')}</div>
+<p>身${bz.strong ? '强' : '弱'}，喜用${el(bz.good)}。${bz.luck ? `目前大运${bz.luck.gz}（${bz.luck.from}–${bz.luck.to} 年），主题是${bz.luck.god}。` : p.gender ? '' : '选择性别后可以推算大运。'}</p><p class="note">喜用以五行强弱的扶抑法简化推算${r.b.dst ? '；出生时正值夏令时间，已换回标准时间' : ''}。</p></div>
 <ul class="planets">${signs.map(x => `<li><b>${x[0]}</b><span>${x[1]}</span><span>${x[2]}</span></li>`).join('')}</ul></div></section>`;
   const domHtml = ({ dom, a, b, ta, tb }) => { const hi = best(dom), lo = worst(dom); return `<section class="band dom"><h2>${DOMN[dom]}：${hi.m} 月最旺，${lo.m} 月保守</h2><div class="months" role="img" aria-label="${DOMN[dom]}十二个月运势，${r.months.map(m => m.m + '月' + m.score[dom]).join('，')}">${r.months.map(m => `<div class="${m === hi ? 'hi' : m === lo ? 'lo' : ''}">${m.score[dom].toFixed(1)}<i style="--v:${m.score[dom]}"></i><span>${m.m}<em>月</em></span></div>`).join('')}</div><div class="pair">${part('半年内', a, ta)}${part('一年内', b, tb)}</div></section>`; };
   const yearHtml = `<section class="band paper txt"><h2>一年里要留意的日子</h2>${wrap('水星逆行', r.retro.map(x => `${ymd(x[0])} 至 ${md(x[1])}`).join('；') + '。签约、购买电子产品和重要消息多确认一次。')}${E.DOM.map(x => wrap(DOMN[x] + '把握', `${best(x).y} 年 ${best(x).m} 月，${T.god[best(x).god][E.DOM.indexOf(x)]}`)).join('')}</section>`;
