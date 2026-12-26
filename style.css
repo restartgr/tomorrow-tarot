@@ -99,3 +99,4 @@ footer{background:var(--deep);font-size:14px;display:grid;gap:6px}
 @media(max-width:560px){.months em{display:none}.day{grid-template-columns:minmax(0,1fr)}.day .card{width:58%;margin:auto}.three{grid-template-columns:repeat(2,minmax(0,1fr))}.part{grid-template-columns:92px minmax(0,1fr);gap:14px}.slot{width:calc((100% - 42px)/4)}#slots{gap:14px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media print{#home,#table,#history,.acts,footer{display:none!important}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}.part,.day,.pillars{break-inside:avoid}}
+@media(max-width:600px){.city label small{display:block;margin:0}}
