@@ -101,3 +101,4 @@ footer{background:var(--deep);font-size:14px;display:grid;gap:6px}
 @media print{#home,#table,#history,.acts,footer{display:none!important}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}.part,.day,.pillars{break-inside:avoid}}
 @media(max-width:600px){.city label small{display:block;margin:0}}
 .cal .check{display:inline-flex;margin-right:20px}#date-note{margin:6px 0 0;font-size:14px}#lunar[hidden]{display:none}#lunar{grid-template-columns:1.3fr 1fr 1fr;gap:8px}#lunar select{padding:8px 6px}
+.fix{margin:0 0 14px}.fix summary{cursor:pointer;text-decoration:underline}.fix form{border:2px solid var(--ink);margin-top:10px;padding:16px}.fix .three{grid-template-columns:1.3fr 1fr 1fr}@media print{.fix{display:none}}

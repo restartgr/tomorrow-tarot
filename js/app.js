@@ -244,7 +244,7 @@ const aiBox = () => window.TAROT_API ? `<section class="band paper" id="ai"><h2>
 const rich = s => esc(s).split(/\n{2,}/).map(b => b.split('\n').map(l => l.startsWith('#') ? `<h3>${l.replace(/^#+\s*/, '')}</h3>` : /^[-*] /.test(l) ? `<p class="li">${l.slice(2)}</p>` : l.trim() ? `<p>${l}</p>` : '').join('')).join('').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 const AIERR = { passcode: '通行码不对。', locked: '试错太多次，十分钟后再试。', quota: '今天的次数用完了，明天再来。', busy: '正在生成其他解读，稍等一下再按。', model: '模型暂时没有回应，请稍后再试。' };
 // 深度解读的写法版本；写了问题却是旧写法的，收起来并提示重新生成
-const AIV = 4, saved = rd => (rd.q && rd.aiv !== AIV) || rd.profile?.trueSolar && rd.aiv !== AIV ? `<p><b>这篇是旧版写的，可能用了真太阳时的八字，或把你的问题和明天混在一起。点“重新生成”，会用同样的牌重写。</b></p><details><summary>看旧内容</summary>${rich(rd.ai)}</details>` : rich(rd.ai);
+const AIV = 4, saved = rd => rd.aiv !== AIV && (rd.q || rd.profile?.trueSolar || rd.aiv === 0) ? `<p><b>这篇是按旧的八字或旧的写法写的。点“重新生成”，会用同样的牌重写。</b></p><details><summary>看旧内容</summary>${rich(rd.ai)}</details>` : rich(rd.ai);
 function bindAI(rd, facts) {
   if (!$('ai')) return; const out = $('ai-out'), err = $('ai-err'), go = $('ai-go');
   $('ai-pass').value = store.get('pass', ''); if (rd.ai) { out.innerHTML = saved(rd); go.textContent = '重新生成'; }
@@ -274,6 +274,14 @@ function askBox(rd, picks, r, day) {
   const info = Answer.parse(rd.q); if (!info) return { info, html: '', text: [] };
   const a = Answer.answer(info, picks, r, day, T);
   return { info, title: a.title, text: [`问：${rd.q}`, a.title, ...a.lines.map(x => x.join('：')), ''], html: `<div class="txt" id="answer"><p class="lead">你问“${esc(rd.q)}”</p><h2>${a.title}</h2>${a.lines.map(x => wrap(...x)).join('')}${window.TAROT_API ? '<p class="note">这一段是按问题的主题、时间和问法套用规则写的。想要针对你的具体情况回答，用下面的“深度解读”。</p>' : ''}</div>` };
+}
+// 在旧记录上改出生日期，用原来的牌重算
+const fixForm = p => { const [y, m, d] = p.date.split('-').map(Number), num = (id, t, v, a, b) => `<label>${t}<input type="number" id="${id}" value="${v}" min="${a}" max="${b}" required></label>`; return `<details class="fix"><summary>八字不对？改生日重算（牌不变）</summary><form id="fix"><label>日期是<select id="fcal"><option value="solar">公历</option><option value="lunar">农历</option><option value="leap">农历闰月</option></select></label><div class="three">${num('fy', '年', y, 1901, new Date().getFullYear())}${num('fm', '月', m, 1, 12)}${num('fd', '日', d, 1, 31)}</div><label>出生时间（不知道就清空）<input type="time" id="ft" value="${esc(p.time)}"></label><button class="go">重算</button><p id="fix-err" role="alert"></p></form></details>`; };
+function readFix() {
+  const [y, m, d] = ['fy', 'fm', 'fd'].map(i => parseInt($(i).value, 10)), c = $('fcal').value; let iso;
+  if (c === 'solar') { const t = new Date(Date.UTC(y, m - 1, d)); iso = t.getUTCMonth() === m - 1 && t.getUTCDate() === d ? t.toISOString().slice(0, 10) : null; }
+  else { const x = LunarYear.fromYear(y).getMonthsInYear().find(x => x.getMonth() === (c === 'leap' ? -m : m)); iso = x && d >= 1 && d <= x.getDayCount() ? Lunar.fromYmd(y, x.getMonth(), d).getSolar().toYmd() : null; }
+  return iso && iso >= '1901-01-01' && iso <= today() ? iso : null;
 }
 const lunarText = iso => { const l = toLunar(iso); return ` ${l.getYear()} 年${lunarMonth(l.getMonth())}${lunarDays[l.getDay() - 1]}`; };
 function renderFull(rd) {
@@ -305,7 +313,7 @@ ${wrap('八字', notes.join('') + T.act[ge][0])}${wrap('星象', `${astro}月亮
   const wearHtml = `<section class="band" id="wear-band" style="background:${main[1]};color:${ink}"><div class="lucky"><div class="txt"><h2>明天的幸运色<span>${main[0]}</span></h2><p>你的喜用五行是${el(bz.good)}，明天以${E.EL[L.el]}最能帮上忙。少用${E.EL[L.avoid]}系的${avoid}。</p><p class="facts"><span><b>幸运数字</b>${L.nums.join('、')}</span><span><b>方位</b>${L.dir}</span><span><b>时段</b>${L.hours.map(h => h.t).join('、')}</span></p>${wxHtml}</div>
 ${o ? `<div class="outfit">${o.svg}</div>` : ''}</div>${o ? `<dl class="wearlist">${o.list.map(x => `<div><i style="background:${x[2][1]}"></i><span><dt>${x[0]}，${x[2][0]}</dt><dd>${x[1]}</dd></span></div>`).join('')}</dl><div class="sub">${o.tips.map(t => `<p>${t}</p>`).join('')}</div>` : ''}</section>`;
   const chartHtml = `<section class="band paper"><h2>你的八字与星盘</h2><div class="chart"><div class="txt"><div class="pillars ${bz.pillars.length === 3 ? 'p3' : ''}">${bz.pillars.map((x, i) => `<div class="${i === 2 ? 'me' : ''}">${'年月日时'[i]}柱<b>${x[0]}<br>${x[1]}</b>${bz.gods[i]}</div>`).join('')}</div>
-${r.b.timeKnown ? `<p>按出生地钟表时间 ${pad(r.b.h)}:${pad(r.b.mi)} 排盘，公历 ${r.b.y} 年 ${r.b.m} 月 ${r.b.d} 日，农历${lunarText(p.date)}${r.b.dst ? `，当时是夏令时，已扣掉 ${r.b.dst} 分钟` : ''}。</p>` : ''}<p>日主${bz.day}${E.EL[bz.me]}，${T.day[bz.day]}</p><div class="bars">${bz.pct.map((v, i) => bar(E.EL[i], v, Math.max(...bz.pct), Math.round(v) + '%', EC[i])).join('')}</div>
+${r.b.timeKnown ? `<p>按出生地钟表时间 ${pad(r.b.h)}:${pad(r.b.mi)} 排盘，公历 ${r.b.y} 年 ${r.b.m} 月 ${r.b.d} 日，农历${lunarText(p.date)}${r.b.dst ? `，当时是夏令时，已扣掉 ${r.b.dst} 分钟` : ''}。</p>` : ''}${fixForm(p)}<p>日主${bz.day}${E.EL[bz.me]}，${T.day[bz.day]}</p><div class="bars">${bz.pct.map((v, i) => bar(E.EL[i], v, Math.max(...bz.pct), Math.round(v) + '%', EC[i])).join('')}</div>
 <p>身${bz.strong ? '强' : '弱'}，喜用${el(bz.good)}。${bz.luck ? `目前大运${bz.luck.gz}（${bz.luck.from}–${bz.luck.to} 年），主题是${bz.luck.god}。` : p.gender ? '' : '选择性别后可以推算大运。'}</p><p class="note">喜用以五行强弱的扶抑法简化推算${r.b.dst ? '；出生时正值夏令时间，已换回标准时间' : ''}。</p></div>
 <ul class="planets">${signs.map(x => `<li><b>${x[0]}</b><span>${x[1]}</span><span>${x[2]}</span></li>`).join('')}</ul></div></section>`;
   const domHtml = ({ dom, a, b, ta, tb }) => { const hi = best(dom), lo = worst(dom); return `<section class="band dom"><h2>${DOMN[dom]}：${hi.m} 月最旺，${lo.m} 月保守</h2><div class="months" role="img" aria-label="${DOMN[dom]}十二个月运势，${r.months.map(m => m.m + '月' + m.score[dom]).join('，')}">${r.months.map(m => `<div class="${m === hi ? 'hi' : m === lo ? 'lo' : ''}">${m.score[dom].toFixed(1)}<i style="--v:${m.score[dom]}"></i><span>${m.m}<em>月</em></span></div>`).join('')}</div><div class="pair">${part('半年内', a, ta)}${part('一年内', b, tb)}</div></section>`; };
@@ -327,6 +335,13 @@ ${r.b.timeKnown ? `<p>按出生地钟表时间 ${pad(r.b.h)}:${pad(r.b.mi)} 排�
     重要行运: r.transits.map(t => `${t.date} ${E.PLANETS[t.planet]}与本命${{ career: '太阳', love: '金星', growth: '水星' }[t.domain]}${t.name}（${DOMN[t.domain]}）`), 水星逆行: r.retro
   });
   const redo = nw => { rd.wx = nw; if (nw.date) rd.tomorrow = nw.date; const h = store.get('history', []); store.set('history', h.map(x => x.id === rd.id ? rd : x)); renderFull(rd); $('wear-band').scrollIntoView(); };
+  $('fix').addEventListener('submit', e => {
+    e.preventDefault(); const iso = readFix(); if (!iso) { $('fix-err').textContent = '没有这一天，请检查年月日，或是不是闰月。'; return; }
+    rd.profile = { ...p, date: iso, time: $('ft').value }; delete rd.profile.trueSolar; if (rd.ai) rd.aiv = 0;
+    store.set('history', store.get('history', []).map(x => x.id === rd.id ? rd : x));
+    $('date').value = iso; $('time').value = rd.profile.time; $('notime').checked = !rd.profile.time; fillLunar(); dateNote(); syncForm(); saveForm();
+    renderFull(rd); document.querySelector('.chart').scrollIntoView({ block: 'start' });
+  });
   $('mform')?.addEventListener('submit', e => { e.preventDefault(); const a = parseFloat($('mmin').value), b = parseFloat($('mmax').value); if (Number.isNaN(a + b)) return; const lo = Math.min(a, b), hi = Math.max(a, b), rn = $('mrain').checked; redo({ manual: true, code: rn ? 61 : 1, min: lo, max: hi, fmin: lo, fmax: hi, rain: rn ? 80 : 0, wind: 10, uv: 3 }); });
   $('result').querySelector('[data-a=retry]')?.addEventListener('click', async e => { e.target.textContent = '查询中'; try { redo(await getWeather(p.now)); } catch { e.target.textContent = '还是连不上，再试一次'; } });
 }
