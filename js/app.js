@@ -1,0 +1,259 @@
+{
+const $ = id => document.getElementById(id), E = Engine, T = TXT;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('tarot.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('tarot.' + k, JSON.stringify(v)); } catch { } } };
+const DOMN = { career: '事業', love: '感情', growth: '個人發展' };
+const SPREADS = {
+  full: { n: '完整運勢', d: '七張牌，明天到一年', pos: [['明天'], ['半年事業'], ['半年感情'], ['半年發展'], ['一年事業'], ['一年感情'], ['一年發展']] },
+  one: { n: '單張指引', d: '一張牌，快速問事', pos: [['指引', '此刻最需要聽見的一句話']] },
+  three: { n: '時間之流', d: '過去、現在、未來', pos: [['過去', '事情怎麼走到這裡'], ['現在', '你正站在哪裡'], ['未來', '照目前走下去的方向']] },
+  celtic: { n: '凱爾特十字', d: '十張牌，深入一件事', pos: [['現況', '事情的核心'], ['阻礙', '橫在面前的力量'], ['目標', '你意識到的期望'], ['根基', '潛藏的原因'], ['過去', '正在離開的影響'], ['近期', '即將靠近的事'], ['自己', '你的態度與位置'], ['環境', '他人與外在條件'], ['希望與恐懼', '你既期待又擔心的'], ['結果', '順著走會到的地方']] }
+};
+const CITY = '台北,臺北,taipei|25.03|121.57|Asia/Taipei;新北,板橋|25.01|121.46|Asia/Taipei;桃園|24.99|121.31|Asia/Taipei;基隆|25.13|121.74|Asia/Taipei;宜蘭|24.75|121.75|Asia/Taipei;苗栗|24.56|120.82|Asia/Taipei;彰化|24.08|120.54|Asia/Taipei;南投|23.91|120.69|Asia/Taipei;雲林,斗六|23.71|120.54|Asia/Taipei;嘉義|23.48|120.45|Asia/Taipei;屏東|22.67|120.49|Asia/Taipei;台東,臺東|22.76|121.14|Asia/Taipei;新竹|24.80|120.97|Asia/Taipei;台中,臺中|24.15|120.67|Asia/Taipei;台南,臺南|22.99|120.21|Asia/Taipei;高雄|22.62|120.31|Asia/Taipei;花蓮|23.98|121.60|Asia/Taipei;香港,hong kong|22.32|114.17|Asia/Hong_Kong;澳門,澳门|22.20|113.55|Asia/Macau;東京,东京,tokyo|35.69|139.69|Asia/Tokyo;橫濱,横滨,横浜|35.44|139.64|Asia/Tokyo;大阪,osaka|34.69|135.50|Asia/Tokyo;京都,kyoto|35.01|135.77|Asia/Tokyo;名古屋|35.18|136.91|Asia/Tokyo;福岡,福冈|33.59|130.40|Asia/Tokyo;札幌|43.06|141.35|Asia/Tokyo;北京,beijing|39.90|116.41|Asia/Shanghai;上海,shanghai|31.23|121.47|Asia/Shanghai;廣州,广州|23.13|113.26|Asia/Shanghai;深圳|22.54|114.06|Asia/Shanghai;成都|30.57|104.07|Asia/Shanghai;重慶,重庆|29.56|106.55|Asia/Shanghai;杭州|30.27|120.16|Asia/Shanghai;南京|32.06|118.80|Asia/Shanghai;武漢,武汉|30.59|114.31|Asia/Shanghai;西安|34.34|108.94|Asia/Shanghai;天津|39.09|117.20|Asia/Shanghai;瀋陽,沈阳|41.81|123.43|Asia/Shanghai;大連,大连|38.91|121.61|Asia/Shanghai;哈爾濱,哈尔滨|45.80|126.53|Asia/Shanghai;長沙,长沙|28.23|112.94|Asia/Shanghai;福州|26.07|119.30|Asia/Shanghai;廈門,厦门|24.48|118.09|Asia/Shanghai;青島,青岛|36.07|120.38|Asia/Shanghai;昆明|25.04|102.71|Asia/Shanghai;新加坡,singapore|1.35|103.82|Asia/Singapore;吉隆坡|3.14|101.69|Asia/Kuala_Lumpur;曼谷|13.76|100.50|Asia/Bangkok;首爾,首尔|37.57|126.98|Asia/Seoul;倫敦,伦敦,london|51.51|-0.13|Europe/London;巴黎,paris|48.85|2.35|Europe/Paris;紐約,纽约,new york|40.71|-74.01|America/New_York;洛杉磯,洛杉矶|34.05|-118.24|America/Los_Angeles;舊金山,旧金山|37.77|-122.42|America/Los_Angeles;溫哥華,温哥华|49.28|-123.12|America/Vancouver;多倫多,多伦多|43.65|-79.38|America/Toronto;雪梨,悉尼,sydney|-33.87|151.21|Australia/Sydney;墨爾本,墨尔本|-37.81|144.96|Australia/Melbourne'
+  .split(';').map(x => { const [n, lat, lon, tz] = x.split('|'), a = n.split(','); return { name: a[0], key: n.toLowerCase(), lat: +lat, lon: +lon, tz }; });
+
+/* ---------- 表單 ---------- */
+const city = { born: null, now: null };
+const pad = n => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+$('date').max = today();
+$('spreads').innerHTML = Object.entries(SPREADS).map(([k, s], i) => `<label><input type="radio" name="spread" id="sp-${k}" value="${k}" ${i ? '' : 'checked'}>${s.n}<small>${s.d}</small></label>`).join('');
+$('fan').innerHTML = [17, 19, 18].map(i => Art.card(CARDS[i], false)).join('');
+document.documentElement.style.setProperty('--back', `url("data:image/svg+xml,${encodeURIComponent(Art.back)}")`);
+const spreadKey = () => document.querySelector('[name=spread]:checked').value;
+const syncForm = () => { $('person').hidden = spreadKey() !== 'full'; $('time').disabled = $('notime').checked; };
+$('form').addEventListener('change', syncForm);
+
+// 城市資料庫只認簡體，送出前轉換地名常用字
+const SIMP = {}; '澤泽廣广東东蘇苏無无寧宁濟济鄭郑陽阳龍龙長长門门濱滨連连瀋沈漢汉島岛灣湾義义蘭兰貴贵陰阴煙烟臺台縣县鎮镇莊庄興兴嶺岭齊齐馬马紐纽約约倫伦羅罗維维爾尔麗丽聖圣達达錫锡溫温廈厦鹽盐揚扬紹绍銀银順顺韓韩國国曉晓遼辽營营鐵铁開开贛赣饒饶榮荣濰潍淵渊頭头慶庆雲云歐欧薩萨諾诺內内羅罗盧卢漁渔風风儀仪樂乐鳳凤'.match(/../gu).forEach(x => { SIMP[x[0]] = x[1]; });
+const simp = s => [...s].map(c => SIMP[c] || c).join('');
+function combo(id) {
+  const inp = $(id), box = $(id + '-list'); let timer, ctl, items = [], on = -1;
+  const close = () => { box.hidden = true; inp.setAttribute('aria-expanded', 'false'); on = -1; };
+  const choose = c => { city[id] = c; inp.value = c.name; close(); };
+  const show = (list, msg) => {
+    items = list; on = -1;
+    box.innerHTML = list.map((c, i) => `<button type="button" role="option" tabindex="-1" data-i="${i}">${esc(c.name)}${c.sub ? `<small>　${esc(c.sub)}</small>` : ''}</button>`).join('') + (msg ? `<p>${msg}</p>` : '');
+    box.hidden = !box.innerHTML; inp.setAttribute('aria-expanded', String(!box.hidden));
+  };
+  const find = () => {
+    const q = inp.value.trim().toLowerCase(); clearTimeout(timer); ctl?.abort();
+    const near = CITY.filter(c => !q || c.key.includes(q)).slice(0, q ? 6 : 8);
+    show(near, q && !near.length ? '搜尋中' : '');
+    if (q.length < 2) return;
+    timer = setTimeout(async () => {
+      ctl = new AbortController();
+      try {
+        const j = await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language=zh&name=' + encodeURIComponent(simp(q)), { signal: ctl.signal })).json();
+        const far = (j.results || []).filter(r => r.timezone && !near.some(c => Math.abs(c.lat - r.latitude) + Math.abs(c.lon - r.longitude) < .3)).map(r => ({ name: r.name, sub: [r.admin1, r.country].filter(Boolean).join('，'), lat: r.latitude, lon: r.longitude, tz: r.timezone }));
+        if (document.activeElement === inp) show([...near, ...far], near.length + far.length ? '' : '找不到這個城市，試試英文名稱或附近的大城市');
+      } catch (e) { if (e.name !== 'AbortError' && !near.length) show([], '城市搜尋暫時連不上，請改選附近的大城市'); }
+    }, 300);
+  };
+  inp.addEventListener('input', () => { city[id] = null; find(); });
+  inp.addEventListener('focus', () => { if (!city[id]) find(); });
+  inp.addEventListener('blur', () => setTimeout(() => {
+    if (!city[id] && inp.value.trim()) { const q = inp.value.trim().toLowerCase(), c = CITY.find(c => c.key.split(',').some(k => k === q)); if (c) city[id] = c; }
+    close();
+  }, 160));
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Escape') return close();
+    if (box.hidden || !items.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); on = (on + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;[...box.querySelectorAll('button')].forEach((b, i) => { b.classList.toggle('on', i === on); if (i === on) b.scrollIntoView({ block: 'nearest' }); }); }
+    if (e.key === 'Enter') { e.preventDefault(); choose(items[Math.max(0, on)]); }
+  });
+  box.addEventListener('mousedown', e => { e.preventDefault(); const b = e.target.closest('button'); if (b) choose(items[+b.dataset.i]); });
+}
+combo('born'); combo('now');
+$('locate').onclick = () => {
+  if (!navigator.geolocation) return $('err').textContent = '這個瀏覽器無法定位，請直接輸入城市。';
+  $('locate').textContent = '定位中';
+  navigator.geolocation.getCurrentPosition(p => {
+    city.now = { name: '目前位置', lat: Math.round(p.coords.latitude * 100) / 100, lon: Math.round(p.coords.longitude * 100) / 100, tz: Intl.DateTimeFormat().resolvedOptions().timeZone };
+    $('now').value = city.now.name; $('locate').textContent = '明天在目前位置'; $('err').textContent = '';
+  }, () => { $('locate').textContent = '明天在目前位置'; $('err').textContent = '沒有取得位置，請直接輸入城市。'; }, { timeout: 10000 });
+};
+
+const FIELDS = ['date', 'time', 'gender', 'wear', 'occ', 'q'], CHECKS = ['notime', 'rev', 'solar'];
+const saveForm = () => store.set('form', { ...Object.fromEntries(FIELDS.map(i => [i, $(i).value])), ...Object.fromEntries(CHECKS.map(i => [i, $(i).checked])), city, spread: spreadKey() });
+function loadForm() {
+  const f = store.get('form'); if (f) {
+    FIELDS.forEach(i => { if (f[i] != null) $(i).value = f[i]; }); CHECKS.forEach(i => { if (f[i] != null) $(i).checked = f[i]; });
+    for (const k of ['born', 'now']) if (f.city?.[k]) { city[k] = f.city[k]; $(k).value = city[k].name; }
+    if (SPREADS[f.spread]) $('sp-' + f.spread).checked = true;
+  }
+  syncForm();
+}
+$('wipe').onclick = () => { ['form', 'history'].forEach(k => { try { localStorage.removeItem('tarot.' + k); } catch { } }); $('form').reset(); city.born = city.now = null; syncForm(); drawHistory(); };
+
+/* ---------- 天氣 ---------- */
+async function getWeather(c) {
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,wind_speed_10m_max,uv_index_max&timezone=auto&forecast_days=2`;
+  const r = await fetch(u, { signal: AbortSignal.timeout(12000) }); if (!r.ok) throw Error(r.status);
+  const d = (await r.json()).daily, g = k => d[k][1];
+  return { date: g('time'), code: g('weather_code'), max: g('temperature_2m_max'), min: g('temperature_2m_min'), fmax: g('apparent_temperature_max'), fmin: g('apparent_temperature_min'), rain: g('precipitation_probability_max') ?? 0, wind: g('wind_speed_10m_max'), uv: g('uv_index_max') ?? 0 };
+}
+const localTomorrow = tz => E.addDays(new Date(Date.now() + E.offsetMin(Date.now(), tz) * 60000).toISOString().slice(0, 10), 1);
+const sky = c => c === 0 ? '晴朗' : c <= 2 ? '晴時多雲' : c === 3 ? '陰天' : c <= 48 ? '有霧' : c <= 57 ? '毛毛雨' : c <= 67 ? '下雨' : c <= 77 ? '下雪' : c <= 82 ? '陣雨' : c <= 86 ? '陣雪' : '雷雨';
+const wet = w => w.rain >= 40 || w.code >= 51;
+
+/* ---------- 抽牌 ---------- */
+let S = null;
+const rnd = n => { const a = new Uint32Array(1), m = Math.floor(2 ** 32 / n) * n; do crypto.getRandomValues(a); while (a[0] >= m); return a[0] % n; };
+function view(id) { for (const k of ['home', 'history', 'table', 'result']) $(k).hidden = k !== id; if (id === 'home') { drawHistory(); } scrollTo({ top: 0, behavior: 'instant' }); }
+$('form').addEventListener('submit', e => {
+  e.preventDefault(); const key = spreadKey(), err = m => { $('err').textContent = m; };
+  let profile = null;
+  if (key === 'full') {
+    const d = $('date').value;
+    if (!d || d > today() || d < '1901-01-01') { err('請填寫出生日期。'); return $('date').focus(); }
+    if (!$('notime').checked && !$('time').value) { err('請填寫出生時間，或勾選不知道出生時間。'); return $('time').focus(); }
+    for (const k of ['born', 'now']) if (!city[k]) { err(k === 'born' ? '請從清單選擇出生城市。' : '請從清單選擇明天所在城市。'); return $(k).focus(); }
+    profile = { date: d, time: $('notime').checked ? '' : $('time').value, city: city.born, now: city.now, gender: $('gender').value, wear: $('wear').value, occ: $('occ').value, trueSolar: $('solar').checked };
+  }
+  err(''); saveForm();
+  S = { key, q: $('q').value.trim(), profile, picks: [], rev: $('rev').checked, wx: profile ? getWeather(profile.now).catch(() => null) : Promise.resolve(null) };
+  view('table'); $('t-title').textContent = SPREADS[key].n; shuffle(); $('t-title').focus({ preventScroll: true });
+});
+function shuffle() {
+  S.deck = CARDS.map(c => c.id); for (let i = 77; i > 0; i--) { const j = rnd(i + 1);[S.deck[i], S.deck[j]] = [S.deck[j], S.deck[i]]; }
+  S.deck = S.deck.map(id => ({ id, rev: S.rev && rnd(2) === 1 })); S.picks = []; S.open = new Set(); S.done = false;
+  const d = $('deck'); d.hidden = false;
+  d.innerHTML = S.deck.map((_, i) => `<button type="button" data-i="${i}" aria-label="第 ${i + 1} 張牌" style="--i:${i};--x:${rnd(240) - 120}px;--y:${rnd(160) - 80}px;--r:${rnd(120) - 60}deg"></button>`).join('');
+  d.classList.remove('mix'); void d.offsetWidth; d.classList.add('mix'); setTimeout(() => d.classList.remove('mix'), 1100);
+  drawSlots();
+}
+function drawSlots() {
+  const pos = SPREADS[S.key].pos, n = S.picks.length, full = n === pos.length;
+  $('slots').innerHTML = pos.map((p, i) => { const k = S.picks[i]; return `<button type="button" class="slot ${k ? 'full' : i === n ? 'next' : ''} ${S.open.has(i) ? 'open' : ''}" data-i="${i}" ${k ? '' : 'disabled'} aria-label="${p[0]}${k ? S.open.has(i) ? '：' + CARDS[k.id].name + (k.rev ? '逆位' : '正位') : '，點一下翻牌' : '，尚未抽牌'}"><div class="box">${k ? `<div class="flip">${`<div>${S.open.has(i) || full ? Art.card(CARDS[k.id], k.rev) : ''}</div>`}<div>${Art.back}</div></div>` : ''}</div>${p[0]}</button>`; }).join('');
+  help();
+}
+function help() {
+  const pos = SPREADS[S.key].pos, n = S.picks.length, full = n === pos.length, all = S.open.size === pos.length;
+  $('t-help').textContent = !full ? `${S.q ? `想著「${S.q}」，` : '靜下心，'}憑直覺選第 ${n + 1} 張牌：${pos[n][0]}。` : all ? '牌都翻開了。' : '點牌翻開，或一次全部翻開。';
+  $('reshuffle').hidden = n > 0; $('auto').hidden = full; $('deck').hidden = full; $('flip').hidden = !full || all; $('read').hidden = !all;
+}
+function pick(i) {
+  if (S.picks.length >= SPREADS[S.key].pos.length || S.picks.some(p => p.i === i)) return;
+  S.picks.push({ ...S.deck[i], i }); $('deck').children[i].classList.add('gone'); $('deck').children[i].disabled = true; drawSlots();
+  if (S.picks.length === SPREADS[S.key].pos.length) { $('flip').focus({ preventScroll: true }); $('table').scrollIntoView(); }
+}
+$('deck').onclick = e => { const b = e.target.closest('button'); if (b) pick(+b.dataset.i); };
+$('auto').onclick = () => { const left = SPREADS[S.key].pos.length; while (S.picks.length < left) pick(rnd(78)); };
+$('reshuffle').onclick = shuffle;
+const openCard = i => { S.open.add(i); const el = $('slots').children[i], k = S.picks[i]; el.classList.add('open'); el.setAttribute('aria-label', SPREADS[S.key].pos[i][0] + '：' + CARDS[k.id].name + (k.rev ? '逆位' : '正位')); help(); };
+$('slots').onclick = e => { const b = e.target.closest('.slot'); if (b && S.picks.length === SPREADS[S.key].pos.length) openCard(+b.dataset.i); };
+$('flip').onclick = () => { S.picks.forEach((_, i) => setTimeout(() => openCard(i), i * 110)); };
+$('quit').onclick = () => view('home');
+$('read').onclick = async () => {
+  if (S.done) return; S.done = true; $('read').textContent = '解讀中';
+  const w = await S.wx; $('read').textContent = '看解讀';
+  const rd = { id: Date.now(), key: S.key, q: S.q, cards: S.picks.map(({ id, rev }) => ({ id, rev })), profile: S.profile, wx: w, tomorrow: S.profile ? w?.date || localTomorrow(S.profile.now.tz) : null };
+  store.set('history', [rd, ...store.get('history', [])].slice(0, 12)); showReading(rd);
+};
+
+/* ---------- 解讀 ---------- */
+const WD = '日一二三四五六';
+const dt = iso => { const [y, m, d] = iso.split('-').map(Number); return { y, m, d, w: WD[new Date(y, m - 1, d).getDay()] }; };
+const md = iso => { const x = dt(iso); return `${x.m} 月 ${x.d} 日`; }, ymd = iso => `${dt(iso).y} 年 ${md(iso)}`;
+const face = k => CARDS[k.id][k.rev ? 'rev' : 'up'], cname = k => CARDS[k.id].name + (k.rev ? '（逆位）' : '（正位）');
+const lum = h => { const v = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+const inkOn = h => lum(h) > .2 ? '#2a0810' : '#fff8f1';
+const bar = (n, v, max = 5, t = v.toFixed(1), c = '') => `<div><span>${n}</span><i style="--w:${v / max * 100}%${c ? ';--c:' + c : ''}"></i><b>${t}</b></div>`;
+
+function dress(p, r, w, k) {
+  const feel = w.fmax * .65 + w.fmin * .35, band = [3, 9, 15, 20, 25, 29].findIndex(x => feel < x), b = band < 0 ? 6 : band, occ = p.occ, L = r.lucky;
+  const pickC = e => T.color[e][L.seed % 3], main = pickC(L.el), acc = L.second === L.el ? main : pickC(L.second);
+  const ok = T.neutral.filter(n => n[2] !== L.avoid && Math.abs(lum(n[1]) - lum(main[1])) > .06), N = i => ok[(L.seed + i) % ok.length];
+  const quiet = occ === 'work' || occ === 'formal', n1 = N(0), n2 = N(1), n3 = N(2);
+  const cTop = quiet ? n1 : main, cAcc = quiet ? main : acc, cBottom = n2, cOuter = n3;
+  const skirt = p.wear === 'f' && occ !== 'sport' && b >= 2 && L.seed % 2 === 0, shorts = b >= 5 && !quiet && !skirt;
+  const bottom = skirt ? (b >= 5 ? '輕薄短裙或及膝裙' : '中長裙，冷的話加襪子') : shorts ? (occ === 'sport' ? '運動短褲' : '棉麻短褲') : b <= 1 && occ !== 'sport' ? T.bottom[occ] + '，內搭保暖褲' : b >= 5 ? '輕薄透氣長褲' : T.bottom[occ];
+  const rain = wet(w), snow = w.code >= 71 && w.code <= 86 && !(w.code >= 80 && w.code <= 82), sun = !rain && w.uv >= 6;
+  const boot = snow || (b <= 1 && occ !== 'sport' && !quiet), shoe = snow ? '防滑保暖靴' : rain ? '防水的' + (occ === 'sport' ? '運動鞋' : '鞋款，避開麂皮') : b >= 5 && occ === 'casual' ? '涼鞋或透氣休閒鞋' : boot ? '保暖短靴' : T.shoe[occ];
+  const scarf = b <= 2 && occ !== 'sport';
+  const outer = quiet && b === 3 ? '西裝外套或薄風衣' : occ === 'sport' && b <= 3 ? ['保暖機能外套', '防風刷毛外套', '防風外套', '輕量風衣'][b] : T.outer[b];
+  const list = [outer && ['外層', outer, cOuter], ['上身', T.top[occ][b], cTop], ['下身', bottom, cBottom], ['鞋', shoe, n3], [scarf ? '圍巾' : '包包', scarf ? '一條' + cAcc[0] + '圍巾' : cAcc[0] + '的包或小配件', cAcc], rain && ['雨具', `降雨機率 ${w.rain}%，帶傘`, acc], sun && ['防曬', `紫外線指數 ${Math.round(w.uv)}，帽子加防曬`, acc]].filter(Boolean);
+  const tips = [];
+  if (w.max - w.min >= 9) tips.push(`日夜溫差 ${Math.round(w.max - w.min)} 度，選方便穿脫的層次。`);
+  if (w.wind >= 30) tips.push('風大，外層選防風材質，避開寬大的裙襬與帽子。');
+  const c = CARDS[k.id]; tips.push(T.suitStyle[c.major ? 'major' : c.suit]); tips.push(`你的金星在${E.SIGNS[r.nat.Venus.sign]}座，適合加入${T.venus[r.nat.Venus.sign]}。`);
+  return { main, acc, list, tips, svg: Art.outfit({ ink: '#2a0810', warm: b, outer: !!outer, cOuter: cOuter[1], cTop: cTop[1], cBottom: cBottom[1], cShoe: n3[1], cAcc: cAcc[1], cUmb: acc[1], scarf, rain, sun, shoe: boot ? 'boot' : b >= 5 && occ === 'casual' && !rain ? 'sandal' : 'shoe', bottomKind: skirt ? 'skirt' : shorts ? 'shorts' : 'pants' }) };
+}
+const wrap = (n, s) => `<p><b>${n}</b>　${s}</p>`;
+function forecast(r, dom, k, half) {
+  const ms = half ? r.months.slice(0, 6) : r.months.slice(6), i = E.DOM.indexOf(dom), f = face(k);
+  const hi = ms.reduce((a, b) => b.score[dom] > a.score[dom] ? b : a), lo = ms.reduce((a, b) => b.score[dom] < a.score[dom] ? b : a);
+  const tr = r.transits.filter(t => t.domain === dom && (half ? t.day < 183 : t.day >= 183)), mn = m => `${m.y} 年 ${m.m} 月`;
+  const out = [['塔羅', `${cname(k)}，${f.kw}。${f[dom]}`]];
+  out.push(half ? ['八字', `最順的是 ${mn(hi)}，流月${hi.god}：${T.god[hi.god][i]}` + (lo.iso !== hi.iso ? `${mn(lo)}放慢腳步。` : '')] : ['八字', `流年${r.year.gz}（${r.year.animal}年）對你是${r.year.god}：${T.god[r.year.god][i]}後半年以 ${mn(hi)}較有利，${mn(lo)}宜保守。`]);
+  const groups = Object.values(tr.reduce((a, t) => { const g = t.planet + t.name; (a[g] ??= { ...t, days: [] }).days.push(ymd(t.date)); return a; }, {})).slice(0, 2);
+  out.push(['星象', tr.length ? groups.map(t => `${t.days.join('、')}前後，行運${E.PLANETS[t.planet]}與你的本命${{ career: '太陽', love: '金星', growth: '水星' }[dom]}形成${t.name}：${T.transit[t.planet][dom][t.kind]}`).join('') : T.calm[dom]]);
+  return out;
+}
+let plain = '';
+function showReading(rd) { rd.key === 'full' ? renderFull(rd) : renderCards(rd); view('result'); }
+const ending = `<section class="band end"><h2>留住這次占卜</h2><p>這次結果已存在這台裝置，回首頁可以再打開。</p><div class="acts"><button type="button" data-a="copy">複製文字</button><button type="button" data-a="print">列印或存成 PDF</button><button type="button" data-a="again">再占卜一次</button></div></section>`;
+
+function renderFull(rd) {
+  const p = rd.profile, k = rd.cards, f0 = face(k[0]), r = E.compute(p, rd.tomorrow, f0.tone, CARDS[k[0].id].name), di = r.di, d = dt(rd.tomorrow), sc = di.score, w = rd.wx;
+  const mood = sc.all >= 4 ? '順風的一天，主動出擊' : sc.all >= 3.3 ? '穩中有進，挑重點做' : sc.all >= 2.6 ? '平穩的一天，按節奏走' : '放慢腳步，先照顧自己';
+  const ge = E.trad(di.god), notes = [`${di.gz}日，天干對你是${ge}。${T.god[ge][0]}`];
+  if (di.chongDay) notes.push('明天日支與你的日支相沖，行程多留緩衝，說話放軟。'); else if (di.heDay) notes.push('明天日支與你的日支相合，適合協調、談合作。');
+  if (di.chongYear) notes.push(`明天沖你的生肖（${r.bz.animal}），重要文件多檢查一次。`);
+  const astro = di.hits.length ? di.hits.map(h => `行運${E.PLANETS[h.t]}與本命${E.PLANETS[h.n]}${h.name}`).join('、') + (di.hits[0].kind === 'hard' ? '，有些張力，先處理最棘手的事。' : '，氣氛順暢，適合開口與表達。') : '行星與你的本命盤沒有緊密相位，情緒平穩。';
+  const L = r.lucky, main = T.color[L.el][L.seed % 3], avoid = T.color[L.avoid].map(c => c[0]).join('、');
+  const o = w && dress(p, r, w, k[0]), ink = inkOn(main[1]);
+  const wxHtml = w ? `<div class="wx"><b>${w.manual ? '' : sky(w.code) + '　'}${Math.round(w.min)} 到 ${Math.round(w.max)}°C</b></div><p>${esc(p.now.name)}${w.manual ? '，依你輸入的氣溫' : `，體感 ${Math.round(w.fmin)} 到 ${Math.round(w.fmax)}°C，降雨機率 ${w.rain}%，最大風速 ${Math.round(w.wind)} km/h，紫外線指數 ${Math.round(w.uv)}`}。</p>`
+    : `<p>沒有取得天氣預報。可以重試，或自己輸入明天的氣溫來產生穿搭。</p><form class="manual" id="mform"><label>最低溫 °C<input type="number" id="mmin" min="-40" max="50" required></label><label>最高溫 °C<input type="number" id="mmax" min="-40" max="50" required></label><label class="check"><input type="checkbox" id="mrain">會下雨</label><button>產生穿搭</button><button type="button" data-a="retry">重試天氣</button></form>`;
+  const EC = ['#5d8a58', '#cf3518', '#b9822d', '#8b8791', '#24465c'], bz = r.bz, el = a => a.map(i => E.EL[i]).join('、');
+  const signs = Object.entries(r.nat).map(([n, v]) => { const t = T.sign[v.sign]; return [n === 'Asc' ? '上升' : E.PLANETS[n], `${t[0]} ${v.deg}°`, n === 'Sun' ? t[1] : n === 'Moon' ? t[2] + (v.unsure ? '（當天月亮換座，沒有出生時間無法確定）' : '') : n === 'Asc' ? t[3] : { Mercury: '思考與溝通', Venus: '喜好與愛情', Mars: '行動與衝勁', Jupiter: '擴張與好運', Saturn: '責任與課題' }[n]]; });
+  const doms = E.DOM.map((dom, i) => ({ dom, a: k[1 + i], b: k[4 + i], ta: forecast(r, dom, k[1 + i], true), tb: forecast(r, dom, k[4 + i], false) }));
+  const best = a => r.months.reduce((x, y) => y.score[a] > x.score[a] ? y : x), worst = a => r.months.reduce((x, y) => y.score[a] < x.score[a] ? y : x);
+  const part = (t, c, tx) => `<div class="part"><div>${Art.card(CARDS[c.id], c.rev)}</div><div class="sub"><h3>${t}</h3>${tx.map(x => wrap(...x)).join('')}</div></div>`;
+  $('result').innerHTML = `
+<section class="band day"><div class="card">${Art.card(CARDS[k[0].id], k[0].rev)}</div><div class="txt"><p class="pos">${d.y} 年 ${d.m} 月 ${d.d} 日，星期${d.w}　農曆${di.lunar}${di.jieqi ? '　' + di.jieqi : ''}</p><h2>${mood}</h2>
+<p class="lead">${cname(k[0])}：${f0.day}</p>${rd.q ? wrap('你問', `「${esc(rd.q)}」　牌給的關鍵字是${f0.kw}。`) : ''}
+<div class="bars">${bar('整體', sc.all)}${bar('工作', sc.career)}${bar('感情', sc.love)}${bar('財運', sc.money)}${bar('精力', sc.energy)}</div>
+${wrap('八字', notes.join(''))}${wrap('星象', `${astro}月亮走到${E.SIGNS[di.moon.sign]}座。`)}
+<p class="facts"><span><b>宜</b>${di.yi.join('、')}</span><span><b>忌</b>${di.ji.join('、')}</span></p></div></section>
+<section class="band" id="wear-band" style="background:${main[1]};color:${ink}"><div class="lucky"><div class="txt"><h2>明天的幸運色<span>${main[0]}</span></h2><p>你的喜用五行是${el(bz.good)}，明天以${E.EL[L.el]}最能幫上忙。少用${E.EL[L.avoid]}系的${avoid}。</p><p class="facts"><span><b>幸運數字</b>${L.nums.join('、')}</span><span><b>方位</b>${L.dir}</span><span><b>時段</b>${L.hours.map(h => h.t).join('、')}</span></p>${wxHtml}</div>
+${o ? `<div class="outfit">${o.svg}</div>` : ''}</div>${o ? `<dl class="wearlist">${o.list.map(x => `<div><i style="background:${x[2][1]}"></i><span><dt>${x[0]}，${x[2][0]}</dt><dd>${x[1]}</dd></span></div>`).join('')}</dl><div class="sub">${o.tips.map(t => `<p>${t}</p>`).join('')}</div>` : ''}</section>
+<section class="band paper"><h2>你的八字與星盤</h2><div class="chart"><div class="txt"><div class="pillars ${bz.pillars.length === 3 ? 'p3' : ''}">${bz.pillars.map((x, i) => `<div class="${i === 2 ? 'me' : ''}">${'年月日時'[i]}柱<b>${x[0]}<br>${x[1]}</b>${bz.gods[i]}</div>`).join('')}</div>
+<p>日主${bz.day}${E.EL[bz.me]}，${T.day[bz.day]}</p><div class="bars">${bz.pct.map((v, i) => bar(E.EL[i], v, Math.max(...bz.pct), Math.round(v) + '%', EC[i])).join('')}</div>
+<p>身${bz.strong ? '強' : '弱'}，喜用${el(bz.good)}。${bz.luck ? `目前大運${bz.luck.gz}（${bz.luck.from}–${bz.luck.to} 年），主題是${bz.luck.god}。` : p.gender ? '' : '選擇性別後可以推算大運。'}</p><p class="note">喜用以五行強弱的扶抑法簡化推算${r.b.dst ? '；出生時正值夏令時間，已換回標準時間' : ''}${r.b.trueSolar && r.b.timeKnown ? '；日柱與時柱採真太陽時' : ''}。</p></div>
+<ul class="planets">${signs.map(x => `<li><b>${x[0]}</b><span>${x[1]}</span><span>${x[2]}</span></li>`).join('')}</ul></div></section>
+${doms.map(({ dom, a, b, ta, tb }) => { const hi = best(dom), lo = worst(dom); return `<section class="band dom"><h2>${DOMN[dom]}：${hi.m} 月最旺，${lo.m} 月保守</h2><div class="months" role="img" aria-label="${DOMN[dom]}十二個月運勢，${r.months.map(m => m.m + '月' + m.score[dom]).join('，')}">${r.months.map(m => `<div class="${m === hi ? 'hi' : m === lo ? 'lo' : ''}">${m.score[dom].toFixed(1)}<i style="--v:${m.score[dom]}"></i><span>${m.m}<em>月</em></span></div>`).join('')}</div><div class="pair">${part('半年內', a, ta)}${part('一年內', b, tb)}</div></section>`; }).join('')}
+<section class="band paper txt"><h2>一年裡要留意的日子</h2>${wrap('水星逆行', r.retro.map(x => `${ymd(x[0])} 至 ${md(x[1])}`).join('；') + '。簽約、購買電子產品和重要訊息多確認一次。')}${E.DOM.map(x => wrap(DOMN[x] + '把握', `${best(x).y} 年 ${best(x).m} 月，${T.god[best(x).god][E.DOM.indexOf(x)]}`)).join('')}</section>${ending}`;
+  plain = [`明日塔羅 ${ymd(rd.tomorrow)}`, mood, `${cname(k[0])}：${f0.day}`, `整體 ${sc.all}／工作 ${sc.career}／感情 ${sc.love}／財運 ${sc.money}／精力 ${sc.energy}`, `幸運色 ${main[0]}，數字 ${L.nums.join('、')}，方位 ${L.dir}`, ...(o ? ['', '穿搭', ...o.list.map(x => `${x[0]}（${x[2][0]}）：${x[1]}`)] : []), ...doms.flatMap(x => ['', `${DOMN[x.dom]} 半年`, ...x.ta.map(t => t.join('：')), `${DOMN[x.dom]} 一年`, ...x.tb.map(t => t.join('：'))])].join('\n');
+  const redo = nw => { rd.wx = nw; if (nw.date) rd.tomorrow = nw.date; const h = store.get('history', []); store.set('history', h.map(x => x.id === rd.id ? rd : x)); renderFull(rd); $('wear-band').scrollIntoView(); };
+  $('mform')?.addEventListener('submit', e => { e.preventDefault(); const a = parseFloat($('mmin').value), b = parseFloat($('mmax').value); if (Number.isNaN(a + b)) return; const lo = Math.min(a, b), hi = Math.max(a, b), rn = $('mrain').checked; redo({ manual: true, code: rn ? 61 : 1, min: lo, max: hi, fmin: lo, fmax: hi, rain: rn ? 80 : 0, wind: 10, uv: 3 }); });
+  $('result').querySelector('[data-a=retry]')?.addEventListener('click', async e => { e.target.textContent = '查詢中'; try { redo(await getWeather(p.now)); } catch { e.target.textContent = '還是連不上，再試一次'; } });
+}
+function renderCards(rd) {
+  const pos = SPREADS[rd.key].pos, k = rd.cards, tone = k.reduce((s, c) => s + face(c).tone, 0) / k.length, cs = k.map(c => CARDS[c.id]), maj = cs.filter(c => c.major).length, rv = k.filter(c => c.rev).length;
+  const cnt = {}; cs.forEach(c => { if (c.suit) cnt[c.suit] = (cnt[c.suit] || 0) + 1; }); const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
+  const head = tone >= .8 ? '牌面明亮，可以放心往前' : tone >= 0 ? '大致順利，留意細節' : tone >= -.8 ? '有阻力，但還有調整空間' : '先停下來整理，再決定下一步';
+  const sum = [];
+  if (k.length > 1) {
+    if (maj * 2 >= k.length) sum.push('大阿爾克那佔了多數，這是影響較長遠的課題，不只是眼前的小事。');
+    if (top && top[1] >= 2) sum.push({ wand: '權杖最多：關鍵在行動與熱情。', cup: '聖杯最多：關鍵在感受與關係。', sword: '寶劍最多：關鍵在想法與溝通。', pent: '錢幣最多：關鍵在現實條件與資源。' }[top[0]]);
+    if (rv * 2 > k.length) sum.push('逆位偏多，力量多半卡在內在，先調整自己的步調。');
+    const last = k[k.length - 1]; sum.push(`走向落在${cname(last)}：${face(last).day}`);
+  }
+  $('result').innerHTML = `<section class="band"><div class="txt"><h2>${head}</h2>${rd.q ? `<p class="lead">你問「${esc(rd.q)}」</p>` : ''}${sum.map(s => `<p>${s}</p>`).join('')}</div><div class="cards">${k.map((c, i) => { const f = face(c); return `<div class="part"><div>${Art.card(CARDS[c.id], c.rev)}</div><div class="sub"><p class="pos">${pos[i][0]}，${pos[i][1]}</p><h3>${cname(c)}</h3><p><b>${f.kw}</b></p><p>${f.day}</p>${k.length <= 3 ? wrap('事業', f.career) + wrap('感情', f.love) + wrap('成長', f.growth) : ''}</div></div>`; }).join('')}</div></section>${ending}`;
+  plain = [`明日塔羅，${SPREADS[rd.key].n}`, rd.q && `問：${rd.q}`, head, ...sum, ...k.map((c, i) => `${pos[i][0]}：${cname(c)}，${face(c).kw}。${face(c).day}`)].filter(Boolean).join('\n');
+}
+$('result').addEventListener('click', async e => {
+  const a = e.target.dataset?.a;
+  if (a === 'print') print();
+  if (a === 'again') view('home');
+  if (a === 'copy') { try { await navigator.clipboard.writeText(plain); e.target.textContent = '已複製'; } catch { e.target.textContent = '無法複製'; } setTimeout(() => { e.target.textContent = '複製文字'; }, 1800); }
+});
+function drawHistory() {
+  const h = store.get('history', []); $('history').hidden = !h.length || $('home').hidden;
+  $('hist').innerHTML = h.map((r, i) => { const d = new Date(r.id); return `<button type="button" data-i="${i}"><b>${SPREADS[r.key].n}，${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}</b>${esc(r.q) || cname(r.cards[0])}</button>`; }).join('');
+}
+$('hist').onclick = e => { const b = e.target.closest('button'); if (b) showReading(store.get('history', [])[+b.dataset.i]); };
+loadForm(); drawHistory();
+}
