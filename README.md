@@ -13,4 +13,6 @@
 - `js/long.js`：長版解讀的情境與做法
 - `js/app.js`：介面
 
+- `server/`：選用的大模型後端。金鑰只放在伺服器的 `.env`，網頁網址設在 `js/config.js`
+
 使用 [lunar-javascript](https://github.com/6tail/lunar-javascript)（MIT）、[Astronomy Engine](https://github.com/cosinekitty/astronomy)（MIT）與 [Open-Meteo](https://open-meteo.com/)（CC BY 4.0）。內容僅供娛樂。

@@ -84,7 +84,7 @@ function loadForm() {
   }
   syncForm();
 }
-$('wipe').onclick = () => { ['form', 'history'].forEach(k => { try { localStorage.removeItem('tarot.' + k); } catch { } }); $('form').reset(); city.born = city.now = null; syncForm(); drawHistory(); };
+$('wipe').onclick = () => { ['form', 'history', 'pass'].forEach(k => { try { localStorage.removeItem('tarot.' + k); } catch { } }); $('form').reset(); city.born = city.now = null; syncForm(); drawHistory(); };
 
 /* ---------- 天氣 ---------- */
 async function getWeather(c) {
@@ -197,6 +197,30 @@ function forecast(r, dom, k, half) {
   out.push(['做法', T.act[g][i] + T.elDom[e][i]]);
   return out;
 }
+/* ---------- 大模型深度解讀 ---------- */
+const aiBox = () => window.TAROT_API ? `<section class="band paper" id="ai"><h2>深度解讀</h2><p id="ai-note">由大模型依你的牌、八字、星盤和天氣寫成長篇解讀。會把這些結果和你的問題傳給模型供應商；出生日期、時間和城市不會直接送出，但八字本身可以推回生日。</p><form id="ai-form"><label>通行碼<input type="password" id="ai-pass" autocomplete="off" required></label><button class="go" id="ai-go">產生深度解讀</button></form><p id="ai-err" role="alert"></p><div id="ai-out"></div></section>` : '';
+const rich = s => esc(s).split(/\n{2,}/).map(b => b.split('\n').map(l => l.startsWith('#') ? `<h3>${l.replace(/^#+\s*/, '')}</h3>` : /^[-*] /.test(l) ? `<p class="li">${l.slice(2)}</p>` : l.trim() ? `<p>${l}</p>` : '').join('')).join('').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+const AIERR = { passcode: '通行碼不對。', locked: '試錯太多次，十分鐘後再試。', quota: '今天的次數用完了，明天再來。', busy: '正在產生其他解讀，稍等一下再按。', model: '模型暫時沒有回應，請稍後再試。' };
+function bindAI(rd, facts) {
+  if (!$('ai')) return; const out = $('ai-out'), err = $('ai-err'), go = $('ai-go');
+  $('ai-pass').value = store.get('pass', ''); if (rd.ai) { out.innerHTML = rich(rd.ai); go.textContent = '重新產生'; }
+  $('ai-form').addEventListener('submit', async e => {
+    e.preventDefault(); if (go.disabled) return; go.disabled = true; go.textContent = '解讀中'; err.textContent = ''; out.textContent = '正在把牌和命盤放在一起看，通常要等十幾秒才會出現第一段。';
+    let text = '', done = false;
+    try {
+      const r = await fetch(window.TAROT_API.replace(/\/$/, '') + '/reading', { method: 'POST', headers: { 'content-type': 'application/json', 'x-passcode': encodeURIComponent($('ai-pass').value) }, body: JSON.stringify(facts) });
+      if (!r.ok) throw Error((await r.json().catch(() => ({}))).error || 'model');
+      store.set('pass', $('ai-pass').value);
+      const rd1 = r.body.getReader(), dec = new TextDecoder();
+      for (;;) { const c = await rd1.read(); if (c.done) break; text += dec.decode(c.value, { stream: true }); out.innerHTML = rich(text); }
+      done = true;
+    } catch (x) { err.textContent = AIERR[x.message] || (text ? '內容中斷了，可以重新產生。' : '連不上解讀服務，請稍後再試。'); if (!text) out.innerHTML = rd.ai ? rich(rd.ai) : ''; }
+    if (done) { rd.ai = text; store.set('history', store.get('history', []).map(x => x.id === rd.id ? { ...x, ai: text } : x)); }
+    go.disabled = false; go.textContent = '重新產生';
+  });
+}
+const fcard = (k, pos) => ({ 位置: pos, 牌: cname(k), 關鍵字: face(k).kw });
+
 let plain = '';
 function showReading(rd) { rd.key === 'full' ? renderFull(rd) : renderCards(rd); view('result'); }
 const ending = `<section class="band end"><h2>留住這次占卜</h2><p>這次結果已存在這台裝置，回首頁可以再打開。</p><div class="acts"><button type="button" data-a="copy">複製文字</button><button type="button" data-a="print">列印或存成 PDF</button><button type="button" data-a="again">再占卜一次</button></div></section>`;
@@ -225,7 +249,7 @@ function renderFull(rd) {
 ${wrap('八字', notes.join('') + T.act[ge][0])}${wrap('星象', `${astro}月亮走到${E.SIGNS[di.moon.sign]}座。`)}
 <p class="facts"><span><b>宜</b>${di.yi.join('、')}</span><span><b>忌</b>${di.ji.join('、')}</span></p></div></section>
 <section class="band" id="parts"><h2>明天各方面怎麼過</h2><div class="pair">${parts.map(x => `<div class="sub"><h3>${x[0]}　${x[1].toFixed(1)}</h3><p>${x[2]}</p></div>`).join('')}</div></section>
-<section class="band" id="wear-band" style="background:${main[1]};color:${ink}"><div class="lucky"><div class="txt"><h2>明天的幸運色<span>${main[0]}</span></h2><p>你的喜用五行是${el(bz.good)}，明天以${E.EL[L.el]}最能幫上忙。少用${E.EL[L.avoid]}系的${avoid}。</p><p class="facts"><span><b>幸運數字</b>${L.nums.join('、')}</span><span><b>方位</b>${L.dir}</span><span><b>時段</b>${L.hours.map(h => h.t).join('、')}</span></p>${wxHtml}</div>
+${aiBox()}<section class="band" id="wear-band" style="background:${main[1]};color:${ink}"><div class="lucky"><div class="txt"><h2>明天的幸運色<span>${main[0]}</span></h2><p>你的喜用五行是${el(bz.good)}，明天以${E.EL[L.el]}最能幫上忙。少用${E.EL[L.avoid]}系的${avoid}。</p><p class="facts"><span><b>幸運數字</b>${L.nums.join('、')}</span><span><b>方位</b>${L.dir}</span><span><b>時段</b>${L.hours.map(h => h.t).join('、')}</span></p>${wxHtml}</div>
 ${o ? `<div class="outfit">${o.svg}</div>` : ''}</div>${o ? `<dl class="wearlist">${o.list.map(x => `<div><i style="background:${x[2][1]}"></i><span><dt>${x[0]}，${x[2][0]}</dt><dd>${x[1]}</dd></span></div>`).join('')}</dl><div class="sub">${o.tips.map(t => `<p>${t}</p>`).join('')}</div>` : ''}</section>
 <section class="band paper"><h2>你的八字與星盤</h2><div class="chart"><div class="txt"><div class="pillars ${bz.pillars.length === 3 ? 'p3' : ''}">${bz.pillars.map((x, i) => `<div class="${i === 2 ? 'me' : ''}">${'年月日時'[i]}柱<b>${x[0]}<br>${x[1]}</b>${bz.gods[i]}</div>`).join('')}</div>
 <p>日主${bz.day}${E.EL[bz.me]}，${T.day[bz.day]}</p><div class="bars">${bz.pct.map((v, i) => bar(E.EL[i], v, Math.max(...bz.pct), Math.round(v) + '%', EC[i])).join('')}</div>
@@ -234,6 +258,16 @@ ${o ? `<div class="outfit">${o.svg}</div>` : ''}</div>${o ? `<dl class="wearlist
 ${doms.map(({ dom, a, b, ta, tb }) => { const hi = best(dom), lo = worst(dom); return `<section class="band dom"><h2>${DOMN[dom]}：${hi.m} 月最旺，${lo.m} 月保守</h2><div class="months" role="img" aria-label="${DOMN[dom]}十二個月運勢，${r.months.map(m => m.m + '月' + m.score[dom]).join('，')}">${r.months.map(m => `<div class="${m === hi ? 'hi' : m === lo ? 'lo' : ''}">${m.score[dom].toFixed(1)}<i style="--v:${m.score[dom]}"></i><span>${m.m}<em>月</em></span></div>`).join('')}</div><div class="pair">${part('半年內', a, ta)}${part('一年內', b, tb)}</div></section>`; }).join('')}
 <section class="band paper txt"><h2>一年裡要留意的日子</h2>${wrap('水星逆行', r.retro.map(x => `${ymd(x[0])} 至 ${md(x[1])}`).join('；') + '。簽約、購買電子產品和重要訊息多確認一次。')}${E.DOM.map(x => wrap(DOMN[x] + '把握', `${best(x).y} 年 ${best(x).m} 月，${T.god[best(x).god][E.DOM.indexOf(x)]}`)).join('')}</section>${ending}`;
   plain = [`明日塔羅 ${ymd(rd.tomorrow)}`, mood, `${cname(k[0])}：${f0.day}`, `整體 ${sc.all}／工作 ${sc.career}／感情 ${sc.love}／財運 ${sc.money}／精力 ${sc.energy}`, ...parts.map(x => `${x[0]}：${x[2]}`), `幸運色 ${main[0]}，數字 ${L.nums.join('、')}，方位 ${L.dir}`, ...(o ? ['', '穿搭', ...o.list.map(x => `${x[0]}（${x[2][0]}）：${x[1]}`)] : []), ...doms.flatMap(x => ['', `${DOMN[x.dom]} 半年`, ...x.ta.map(t => t.join('：')), `${DOMN[x.dom]} 一年`, ...x.tb.map(t => t.join('：'))])].join('\n');
+  bindAI(rd, {
+    type: 'full', question: rd.q, date: rd.tomorrow, cards: k.map((c, i) => fcard(c, SPREADS.full.pos[i][0])),
+    明日: { 日柱: di.gz, 農曆: di.lunar, 十神: di.god, 與日支相沖: di.chongDay, 與日支相合: di.heDay, 沖生肖: di.chongYear, 宜: di.yi, 忌: di.ji, 評分滿分5: sc, 行運: astro, 月亮星座: E.SIGNS[di.moon.sign] },
+    幸運: { 顏色: main[0], 避開: avoid, 數字: L.nums, 方位: L.dir, 時段: L.hours.map(h => h.t) },
+    天氣: w ? { 天況: w.manual ? '使用者輸入' : sky(w.code), 最低: w.min, 最高: w.max, 體感最低: w.fmin, 體感最高: w.fmax, 降雨機率: w.rain, 風速: w.wind, 紫外線: w.uv } : null,
+    穿搭: o ? o.list.map(x => `${x[0]}（${x[2][0]}）${x[1]}`) : null,
+    八字: { 四柱: bz.pillars, 十神: bz.gods, 五行百分比: Object.fromEntries(bz.pct.map((v, i) => [E.EL[i], Math.round(v)])), 強弱: bz.strong ? '身強' : '身弱', 喜用: el(bz.good), 大運: bz.luck && { 干支: bz.luck.gz, 十神: bz.luck.god }, 流年: r.year },
+    星盤: signs.map(x => `${x[0]}${x[1]}`), 逐月評分: r.months.map(m => ({ 月: `${m.y}-${pad(m.m)}`, 流月: m.gz, 十神: m.god, 事業: m.score.career, 感情: m.score.love, 發展: m.score.growth })),
+    重要行運: r.transits.map(t => `${t.date} ${E.PLANETS[t.planet]}與本命${{ career: '太陽', love: '金星', growth: '水星' }[t.domain]}${t.name}（${DOMN[t.domain]}）`), 水星逆行: r.retro
+  });
   const redo = nw => { rd.wx = nw; if (nw.date) rd.tomorrow = nw.date; const h = store.get('history', []); store.set('history', h.map(x => x.id === rd.id ? rd : x)); renderFull(rd); $('wear-band').scrollIntoView(); };
   $('mform')?.addEventListener('submit', e => { e.preventDefault(); const a = parseFloat($('mmin').value), b = parseFloat($('mmax').value); if (Number.isNaN(a + b)) return; const lo = Math.min(a, b), hi = Math.max(a, b), rn = $('mrain').checked; redo({ manual: true, code: rn ? 61 : 1, min: lo, max: hi, fmin: lo, fmax: hi, rain: rn ? 80 : 0, wind: 10, uv: 3 }); });
   $('result').querySelector('[data-a=retry]')?.addEventListener('click', async e => { e.target.textContent = '查詢中'; try { redo(await getWeather(p.now)); } catch { e.target.textContent = '還是連不上，再試一次'; } });
@@ -249,7 +283,8 @@ function renderCards(rd) {
     if (rv * 2 > k.length) sum.push('逆位偏多，力量多半卡在內在，先調整自己的步調。');
     const last = k[k.length - 1]; sum.push(`走向落在${cname(last)}：${face(last).day}`);
   }
-  $('result').innerHTML = `<section class="band"><div class="txt"><h2>${head}</h2>${rd.q ? `<p class="lead">你問「${esc(rd.q)}」</p>` : ''}${sum.map(s => `<p>${s}</p>`).join('')}</div><div class="cards">${k.map((c, i) => { const f = face(c); return `<div class="part"><div>${Art.card(CARDS[c.id], c.rev)}</div><div class="sub"><p class="pos">${pos[i][0]}，${pos[i][1]}</p><h3>${cname(c)}</h3><p><b>${f.kw}</b></p><p>${f.day}${f.tone >= 1 ? T.tone.good : f.tone >= 0 ? T.tone.mid : T.tone.low}${c.rev ? T.rev : ''}</p>${k.length <= 3 ? wrap('事業', f.career) + wrap('感情', f.love) + wrap('成長', f.growth) : ''}</div></div>`; }).join('')}</div></section>${ending}`;
+  $('result').innerHTML = `<section class="band"><div class="txt"><h2>${head}</h2>${rd.q ? `<p class="lead">你問「${esc(rd.q)}」</p>` : ''}${sum.map(s => `<p>${s}</p>`).join('')}</div><div class="cards">${k.map((c, i) => { const f = face(c); return `<div class="part"><div>${Art.card(CARDS[c.id], c.rev)}</div><div class="sub"><p class="pos">${pos[i][0]}，${pos[i][1]}</p><h3>${cname(c)}</h3><p><b>${f.kw}</b></p><p>${f.day}${f.tone >= 1 ? T.tone.good : f.tone >= 0 ? T.tone.mid : T.tone.low}${c.rev ? T.rev : ''}</p>${k.length <= 3 ? wrap('事業', f.career) + wrap('感情', f.love) + wrap('成長', f.growth) : ''}</div></div>`; }).join('')}</div></section>${aiBox()}${ending}`;
+  bindAI(rd, { type: SPREADS[rd.key].n, question: rd.q, cards: k.map((c, i) => fcard(c, `${pos[i][0]}：${pos[i][1]}`)) });
   plain = [`明日塔羅，${SPREADS[rd.key].n}`, rd.q && `問：${rd.q}`, head, ...sum, ...k.map((c, i) => `${pos[i][0]}：${cname(c)}，${face(c).kw}。${face(c).day}`)].filter(Boolean).join('\n');
 }
 $('result').addEventListener('click', async e => {

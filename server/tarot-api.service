@@ -1,0 +1,18 @@
+[Unit]
+Description=Tomorrow Tarot API
+After=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/tomorrow-tarot
+EnvironmentFile=/home/ubuntu/tomorrow-tarot/.env
+ExecStart=/home/ubuntu/tomorrow-tarot/.venv/bin/python app.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true
+MemoryMax=400M
+
+[Install]
+WantedBy=multi-user.target
