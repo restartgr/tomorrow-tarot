@@ -1,10 +1,10 @@
-// 計算層：時區、星盤、八字、每日與每月運勢。純函式，不碰畫面。
+// 计算层：时区、星盘、八字、每日与每月运势。纯函数，不碰画面。
 (function (root) {
   const node = typeof module !== 'undefined' && module.exports;
   const L = node ? require('../vendor/lunar.js') : root;
   const A = node ? require('../vendor/astronomy.browser.min.js') : root.Astronomy;
 
-  /* ---------- 時區 ---------- */
+  /* ---------- 时区 ---------- */
   function offsetMin(utcMs, tz) {
     const p = {};
     new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })
@@ -17,7 +17,7 @@
     for (let i = 0; i < 3; i++) t = wall - offsetMin(t, tz) * 60000;
     return t;
   }
-  // 出生當下是否為夏令時：與當年一月、七月的較小時差相比
+  // 出生当下是否为夏令时：与当年一月、七月的较小时差相比
   function dstMin(utcMs, y, tz) {
     const std = Math.min(offsetMin(Date.UTC(y, 0, 5), tz), offsetMin(Date.UTC(y, 6, 5), tz));
     return Math.max(0, offsetMin(utcMs, tz) - std);
@@ -27,11 +27,11 @@
     const [y, m, d] = iso.split('-').map(Number), last = new Date(Date.UTC(y, m + n, 0)).getUTCDate();
     return new Date(Date.UTC(y, m - 1 + n, Math.min(d, last))).toISOString().slice(0, 10);
   }
-  const noon = iso => Date.parse(iso + 'T04:00:00Z'); // 東亞中午，日級精度足夠
+  const noon = iso => Date.parse(iso + 'T04:00:00Z'); // 东亚中午，日级精度足够
 
-  /* ---------- 星盤 ---------- */
-  const SIGNS = ['牡羊', '金牛', '雙子', '巨蟹', '獅子', '處女', '天秤', '天蠍', '射手', '摩羯', '水瓶', '雙魚'];
-  const PLANETS = { Sun: '太陽', Moon: '月亮', Mercury: '水星', Venus: '金星', Mars: '火星', Jupiter: '木星', Saturn: '土星' };
+  /* ---------- 星盘 ---------- */
+  const SIGNS = ['白羊', '金牛', '双子', '巨蟹', '狮子', '处女', '天秤', '天蝎', '射手', '摩羯', '水瓶', '双鱼'];
+  const PLANETS = { Sun: '太阳', Moon: '月亮', Mercury: '水星', Venus: '金星', Mars: '火星', Jupiter: '木星', Saturn: '土星' };
   const norm = x => ((x % 360) + 360) % 360;
   function lon(body, ms) {
     const t = new Date(ms);
@@ -48,11 +48,11 @@
     const ms = b.utc, out = {};
     for (const k in PLANETS) out[k] = place(lon(k, ms));
     if (b.timeKnown && Math.abs(b.lat) < 66) out.Asc = place(ascendant(ms, b.lat, b.lon));
-    // 不知道時間時，月亮當天可能換座
+    // 不知道时间时，月亮当天可能换座
     if (!b.timeKnown) out.Moon.unsure = Math.floor(lon('Moon', ms - 432e5) / 30) !== Math.floor(lon('Moon', ms + 432e5) / 30);
     return out;
   }
-  const ASPECTS = [[0, '合相', 'conj'], [60, '六分相', 'soft'], [90, '四分相', 'hard'], [120, '三分相', 'soft'], [180, '對分相', 'hard']];
+  const ASPECTS = [[0, '合相', 'conj'], [60, '六分相', 'soft'], [90, '四分相', 'hard'], [120, '三分相', 'soft'], [180, '对分相', 'hard']];
   const sep = (a, b) => { const d = norm(a - b); return d > 180 ? 360 - d : d; };
   function aspect(a, b, orb) {
     for (const [deg, name, kind] of ASPECTS) { const o = Math.abs(sep(a, b) - deg); if (o <= orb) return { name, kind, orb: o }; }
@@ -60,7 +60,7 @@
   }
   const TARGET = { career: 'Sun', love: 'Venus', growth: 'Mercury' };
   function transits(nat, start) {
-    // 往後一年逐日掃描木星、土星與本命點的相位，取每段最準的一天
+    // 往后一年逐日扫描木星、土星与本命点的相位，取每段最准的一天
     const days = 366, res = [], sky = { Jupiter: [], Saturn: [], Mercury: [] };
     for (let i = 0; i < days; i++) for (const p in sky) sky[p].push(lon(p, noon(addDays(start, i))));
     for (const p of ['Jupiter', 'Saturn']) for (const dom in TARGET) for (const [deg, name, kind] of ASPECTS) {
@@ -79,24 +79,24 @@
 
   /* ---------- 八字 ---------- */
   const GAN = '甲乙丙丁戊己庚辛壬癸', ZHI = '子丑寅卯辰巳午未申酉戌亥', EL = '木火土金水';
-  const ANIMAL = '鼠牛虎兔龍蛇馬羊猴雞狗豬';
+  const ANIMAL = '鼠牛虎兔龙蛇马羊猴鸡狗猪';
   const ganEl = g => GAN.indexOf(g) >> 1;
   const zhiEl = z => [4, 2, 0, 0, 2, 1, 1, 2, 3, 3, 2, 4][ZHI.indexOf(z)];
   const HIDE = { 子: '癸', 丑: '己癸辛', 寅: '甲丙戊', 卯: '乙', 辰: '戊乙癸', 巳: '丙庚戊', 午: '丁己', 未: '己丁乙', 申: '庚壬戊', 酉: '辛', 戌: '戊辛丁', 亥: '壬甲' };
   const W = [[1], [.7, .3], [.6, .25, .15]];
   function tenGod(day, g) {
     const rel = (ganEl(g) - ganEl(day) + 5) % 5, same = (GAN.indexOf(g) - GAN.indexOf(day)) % 2 === 0;
-    return [['比肩', '劫財'], ['食神', '傷官'], ['偏財', '正財'], ['七殺', '正官'], ['偏印', '正印']][rel][same ? 0 : 1];
+    return [['比肩', '劫财'], ['食神', '伤官'], ['偏财', '正财'], ['七杀', '正官'], ['偏印', '正印']][rel][same ? 0 : 1];
   }
   const solarAt = ms => { const d = new Date(ms); return L.Solar.fromYmdHms(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()); };
   function bazi(b) {
-    // 年柱、月柱看節氣（曆法庫以東八區為準）；日柱、時柱看出生地時間
+    // 年柱、月柱看节气（历法库以东八区为准）；日柱、时柱看出生地时间
     const ym = solarAt(b.utc + 288e5).getLunar().getEightChar();
     let local = Date.UTC(b.y, b.m - 1, b.d, b.h, b.mi) - b.dst * 60000;
     if (b.trueSolar && b.timeKnown) {
       const t = new Date(b.utc), eq = A.Equator('Sun', t, new A.Observer(0, 0, 0), true, true).ra;
       const gmst = A.SiderealTime(t), ut = (b.utc % 864e5) / 36e5;
-      const sun = ((gmst + b.lon / 15 - eq + 12) % 24 + 24) % 24;      // 視太陽時（小時）
+      const sun = ((gmst + b.lon / 15 - eq + 12) % 24 + 24) % 24;      // 视太阳时（小时）
       const mean = ((ut + b.lon / 15) % 24 + 24) % 24;
       let eot = sun - mean; if (eot > 12) eot -= 24; if (eot < -12) eot += 24;
       local = b.utc + b.lon * 240000 + eot * 36e5;
@@ -127,12 +127,12 @@
   const HE = (a, b) => (ZHI.indexOf(a) + ZHI.indexOf(b)) % 12 === 1;
 
   const TRAD = {};
-  '进進|动動|门門|仓倉|补補|开開|种種|马馬|灶竈|扫掃|桥橋|订訂|盟盟|纳納|采采|车車|会會|亲親|机機|盖蓋|丧喪|坟墳|竖豎|殓殮|启啟|财財|鱼魚|渔漁|饰飾|坏壞|诸諸|宜宜|养養|厕廁|庙廟|产產|针針|绘繪|谢謝|货貨|词詞|讼訟|猎獵|斋齋|学學|帐帳|问問|挂掛|匾匾|结結|网網|经經|络絡|笄笄|医醫|寿壽|筑築|柱柱|习習|艺藝|归歸|宁寧|岫岫|断斷|蚁蟻|雇僱|佣傭|无無|馀餘|涂塗|册冊|礼禮|择擇|腊臘|闰閏|龙龍|鸡雞|猪豬|伤傷|杀殺|体體|头頭|书書|发髮|裁裁|伐伐|设設|垣垣|碓碓|割割|船船|出出|畲畲'.split('|').forEach(x => { TRAD[x[0]] = x[1]; });
+  '进进|动动|门门|仓仓|补补|开开|种种|马马|灶灶|扫扫|桥桥|订订|盟盟|纳纳|采采|车车|会会|亲亲|机机|盖盖|丧丧|坟坟|竖竖|殓殓|启启|财财|鱼鱼|渔渔|饰饰|坏坏|诸诸|宜宜|养养|厕厕|庙庙|产产|针针|绘绘|谢谢|货货|词词|讼讼|猎猎|斋斋|学学|账账|问问|挂挂|匾匾|结结|网网|经经|络络|笄笄|医医|寿寿|筑筑|柱柱|习习|艺艺|归归|宁宁|岫岫|断断|蚁蚁|雇雇|佣佣|无无|馀余|涂涂|册册|礼礼|择择|腊腊|闰闰|龙龙|鸡鸡|猪猪|伤伤|杀杀|体体|头头|书书|发发|裁裁|伐伐|设设|垣垣|碓碓|割割|船船|出出|畲畲'.split('|').forEach(x => { TRAD[x[0]] = x[1]; });
   const trad = s => [...s].map(c => TRAD[c] || c).join('');
 
   function dayInfo(iso, bz) {
     const [y, m, d] = iso.split('-').map(Number), lu = L.Solar.fromYmdHms(y, m, d, 12, 0, 0).getLunar(), gz = lu.getDayInGanZhi();
-    const common = ['嫁娶', '開市', '出行', '祭祀', '祈福', '入宅', '移徙', '交易', '立券', '納財', '會親友', '理髮', '裁衣', '沐浴', '掃舍', '入學', '求醫', '習藝', '安床', '訂盟', '求嗣', '修造', '動土', '栽種', '解除'];
+    const common = ['嫁娶', '开市', '出行', '祭祀', '祈福', '入宅', '移徙', '交易', '立券', '纳财', '会亲友', '理发', '裁衣', '沐浴', '扫舍', '入学', '求医', '习艺', '安床', '订盟', '求嗣', '修造', '动土', '栽种', '解除'];
     const pick = a => { const t = a.map(trad), c = t.filter(x => common.includes(x)); return (c.length ? c : t).slice(0, 5); };
     const out = { iso, gz, lunar: trad(lu.getMonthInChinese() + '月' + lu.getDayInChinese()), yi: pick(lu.getDayYi()), ji: pick(lu.getDayJi()), jieqi: trad(lu.getJieQi() || '') };
     if (bz) {
@@ -143,17 +143,17 @@
     return out;
   }
 
-  /* ---------- 評分 ---------- */
+  /* ---------- 评分 ---------- */
   const GOD_W = {
-    比肩: [0, -.3, .5], 劫財: [-.5, -.7, .3], 食神: [.3, .7, .8], 傷官: [-.2, -.2, 1], 偏財: [.7, .5, 0], 正財: [.8, .6, -.1],
-    七殺: [.3, -.2, .3], 正官: [1, .3, 0], 偏印: [0, -.4, .9], 正印: [.5, .2, 1]
+    比肩: [0, -.3, .5], 劫财: [-.5, -.7, .3], 食神: [.3, .7, .8], 伤官: [-.2, -.2, 1], 偏财: [.7, .5, 0], 正财: [.8, .6, -.1],
+    七杀: [.3, -.2, .3], 正官: [1, .3, 0], 偏印: [0, -.4, .9], 正印: [.5, .2, 1]
   };
   const DOM = ['career', 'love', 'growth'];
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   function godScore(god, i, gender) {
     let v = GOD_W[god][i];
-    if (i === 1 && gender === 'm' && /財$/.test(god) && god !== '劫財') v += .3;
-    if (i === 1 && gender === 'f' && (god === '正官' || god === '七殺')) v += .4;
+    if (i === 1 && gender === 'm' && /财$/.test(god) && god !== '劫财') v += .3;
+    if (i === 1 && gender === 'f' && (god === '正官' || god === '七杀')) v += .4;
     return v;
   }
   function months(b, bz, nat, tr, start) {
@@ -190,21 +190,21 @@
     const r = v => Math.round(clamp(v, 1, 5) * 2) / 2;
     const s = {
       career: r(base + godScore(g, 0) * .7 + asp(['Sun', 'Mercury'])), love: r(base + godScore(g, 1, b.gender) * .7 + asp(['Venus', 'Moon'])),
-      money: r(base + ({ 正財: .8, 偏財: .9, 食神: .4, 劫財: -.9, 比肩: -.3 }[g] || 0)), energy: r(base + ({ 正印: .6, 比肩: .4, 七殺: -.6, 傷官: -.2 }[g] || 0) + asp(['Mars', 'Sun']))
+      money: r(base + ({ 正财: .8, 偏财: .9, 食神: .4, 劫财: -.9, 比肩: -.3 }[g] || 0)), energy: r(base + ({ 正印: .6, 比肩: .4, 七杀: -.6, 伤官: -.2 }[g] || 0) + asp(['Mars', 'Sun']))
     };
     s.all = r((s.career + s.love + s.money + s.energy) / 4);
     return { ...di, hits: hits.slice(0, 3), score: s, moon: place(lon('Moon', noon(iso))) };
   }
   const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); return h >>> 0; };
   function lucky(bz, di, cardName) {
-    // 喜用五行中，與明日干支相合者優先
+    // 喜用五行中，与明日干支相合者优先
     const today = [ganEl(di.gz[0]), zhiEl(di.gz[1])];
     const rank = bz.good.map((e, i) => [e, 2 - i * .5 + (today.includes(e) ? .8 : 0) + (today.includes((e + 4) % 5) ? .4 : 0)]).sort((a, b) => b[1] - a[1]);
     const el = rank[0][0], second = rank[1][0], avoid = bz.bad[0], h = hash(di.iso + di.gz + cardName);
     const he = ZHI[(13 - ZHI.indexOf(bz.pillars[2][1])) % 12], own = [[2, 3], [5, 6], [1, 4], [8, 9], [11, 0]][el].map(i => ZHI[i]);
     const dayHours = z => { const i = ZHI.indexOf(z), a = (i * 2 + 23) % 24; return { z, a, t: String(a).padStart(2, '0') + ':00–' + String((a + 2) % 24).padStart(2, '0') + ':00' }; };
     const hrs = [...new Set([he, ...own, ZHI[7], ZHI[4]])].map(dayHours).filter(x => x.a >= 7 && x.a <= 21).slice(0, 2);
-    return { el, second, avoid, seed: h, nums: [[3, 8], [2, 7], [5, 10], [4, 9], [1, 6]][el], dir: ['東方', '南方', '中央與東北', '西方', '北方'][el], hours: hrs };
+    return { el, second, avoid, seed: h, nums: [[3, 8], [2, 7], [5, 10], [4, 9], [1, 6]][el], dir: ['东方', '南方', '中央与东北', '西方', '北方'][el], hours: hrs };
   }
 
   function birth(f) {

@@ -1,4 +1,4 @@
-// 牌面與穿搭插圖，全部以程式繪製的原創 SVG
+// 牌面与穿搭插图，全部以程序绘制的原创 SVG
 (function (root) {
   const I = '#3a0d18', P = '#f8e1d6', R = '#e4472b', B = '#8cc3d6', Y = '#f3bf4f', K = '#f0a6a0', W = '#fff8f1', D = '#7a1d30', N = '#24465c', G = '#6f9a6a';
   const c = (x, y, r, f, e = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${e}/>`;
@@ -17,7 +17,7 @@
     crown: crown(), page: p('M-15 0Q-14 -14 4 -14Q18 -12 15 0Z', B) + l('M10 -12Q22 -24 26 -14', R), helm: p('M-13 6V-6Q0 -20 13 -6V6L6 2H-6Z', B) + l('M0 -14Q14 -28 20 -10', R, 5),
     tiara: p('M-12 0Q0 -20 12 0Z', Y) + p('M-8 -8Q0 -28 8 -8Z', Y) + p('M-4 -18Q0 -34 4 -18Z', Y), wreath: p('M-14 2Q0 -12 14 2Q0 -4 -14 2Z', G), hood: p('M-19 22Q-20 -16 0 -18Q20 -16 19 22Q12 0 0 -1Q-12 0 -19 22Z', D), none: ''
   };
-  // 人物：原點在頭頂中央
+  // 人物：原点在头顶中央
   function fig(x, y, s, robe, o = {}) {
     const skin = o.skin || '#fbd3bd';
     return at(x, y, s, (o.hair ? p('M-15 6Q-18 -6 0 -6Q18 -6 15 6L18 40Q0 50 -18 40Z', o.hair) : '') +
@@ -78,11 +78,11 @@
   function card(k, rev) {
     const art = `<g clip-path="inset(0)" stroke="${I}" stroke-width="2" stroke-linejoin="round">${k.major ? MAJ[k.id]() : minor(k)}</g>`;
     const top = k.major ? ROM[k.id] : k.rank === 1 ? 'A' : k.rank <= 10 ? k.rank : { 11: 'P', 12: 'Kn', 13: 'Q', 14: 'K' }[k.rank];
-    return `<svg viewBox="0 0 200 366" role="img" aria-label="${k.name}${rev ? '逆位' : '正位'}"><rect width="200" height="366" rx="12" fill="${P}"/><g ${rev ? 'transform="rotate(180 100 183)"' : ''}><svg x="12" y="12" width="176" height="316" viewBox="12 12 176 316">${art}</svg><rect x="12" y="12" width="176" height="316" fill="none" stroke="${I}" stroke-width="2.5"/><circle cx="100" cy="15" r="13" fill="${P}" stroke="${I}" stroke-width="2"/><text x="100" y="20" text-anchor="middle" font-size="${String(top).length > 3 ? 10 : 13}" font-weight="700" fill="${I}" font-family="Georgia,serif">${top}</text><text x="100" y="354" text-anchor="middle" font-size="21" font-weight="900" fill="${I}" font-family="'Noto Serif TC',serif">${k.name}</text></g></svg>`;
+    return `<svg viewBox="0 0 200 366" role="img" aria-label="${k.name}${rev ? '逆位' : '正位'}"><rect width="200" height="366" rx="12" fill="${P}"/><g ${rev ? 'transform="rotate(180 100 183)"' : ''}><svg x="12" y="12" width="176" height="316" viewBox="12 12 176 316">${art}</svg><rect x="12" y="12" width="176" height="316" fill="none" stroke="${I}" stroke-width="2.5"/><circle cx="100" cy="15" r="13" fill="${P}" stroke="${I}" stroke-width="2"/><text x="100" y="20" text-anchor="middle" font-size="${String(top).length > 3 ? 10 : 13}" font-weight="700" fill="${I}" font-family="Georgia,serif">${top}</text><text x="100" y="354" text-anchor="middle" font-size="21" font-weight="900" fill="${I}" font-family="'Noto Serif SC',serif">${k.name}</text></g></svg>`;
   }
   const back = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 366"><rect width="200" height="366" rx="12" fill="${P}"/><rect x="10" y="10" width="180" height="346" rx="6" fill="${R}"/><rect x="18" y="18" width="164" height="330" rx="3" fill="none" stroke="${P}" stroke-width="2.5"/><g transform="translate(0 13)">${rays(100, 170, 52, 74, 24, P, 4)}<circle cx="100" cy="170" r="44" fill="${P}"/><path d="M106 134A36 36 0 1 0 106 206A44 44 0 0 1 106 134Z" fill="${I}"/>${star(116, 170, 13, 8, R)}${[[40, 44], [160, 44], [40, 296], [160, 296]].map(q => star(q[0], q[1], 13, 8, P)).join('')}${l('M60 60Q100 96 140 60M60 280Q100 244 140 280', P, 3)}</g></svg>`;
 
-  /* ---------- 穿搭圖 ---------- */
+  /* ---------- 穿搭图 ---------- */
   function outfit(o) {
     const s = 'stroke="#2b1118" stroke-width="2.5" stroke-linejoin="round"', sh = 'fill="#000" opacity=".13"';
     let g = '';
@@ -96,15 +96,15 @@
         : `<path d="M-34 -72H34L46 84H12L0 -24L-12 84H-46Z" fill="${o.cBottom}" ${s}/><path d="M-35 -58H35M0 -58V-24" fill="none" ${s}/><path d="M22 -56L30 84H46L34 -72Z" ${sh}/>`;
     const shoe = o.shoe === 'boot' ? 'M-20 -40H10V4Q36 6 38 24H-20Z' : o.shoe === 'sandal' ? 'M-30 14Q0 4 36 14V22H-30ZM-16 12Q-6 -14 14 10Z' : 'M-28 -10Q-16 -4 -4 -16Q10 4 34 8Q40 12 38 22H-28Z';
     const items = [];
-    if (coat) items.push([coat, 110, 104, '外層', 236]); items.push([top(o.cTop), 0, 104, '上身', 236]); items.push([bottom, 0, 104, '下身', 236]);
+    if (coat) items.push([coat, 110, 104, '外层', 236]); items.push([top(o.cTop), 0, 104, '上身', 236]); items.push([bottom, 0, 104, '下身', 236]);
     const w = items.length * 210; items.forEach((it, i) => { g += `<g transform="translate(${105 + i * 210} 104)">${it[0]}</g>` + t(105 + i * 210, 246, it[3]); });
     const small = [[`<path d="${shoe}" fill="${o.cShoe}" ${s} transform="translate(-26 0) scale(1.05)"/><path d="${shoe}" fill="${o.cShoe}" ${s} transform="translate(30 10) scale(1.05)"/>`, '鞋']];
-    if (o.scarf) small.push([`<path d="M-34 -34Q0 -10 34 -34L40 -18Q20 2 14 2L18 40H-4L-8 4Q-30 0 -40 -18Z" fill="${o.cAcc}" ${s}/><path d="M-2 30H17" ${s}/>`, '圍巾']);
+    if (o.scarf) small.push([`<path d="M-34 -34Q0 -10 34 -34L40 -18Q20 2 14 2L18 40H-4L-8 4Q-30 0 -40 -18Z" fill="${o.cAcc}" ${s}/><path d="M-2 30H17" ${s}/>`, '围巾']);
     else small.push([`<path d="M-30 -10H30L36 36H-36Z" fill="${o.cAcc}" ${s}/><path d="M-16 -10Q-14 -40 0 -40Q14 -40 16 -10" fill="none" ${s}/>`, '包包']);
-    if (o.rain) small.push([`<path d="M-44 2Q-36 -40 0 -42Q36 -40 44 2Q30 -8 22 2Q10 -8 0 2Q-10 -8 -22 2Q-30 -8 -44 2Z" fill="${o.cUmb}" ${s}/><path d="M0 2V34Q2 44 12 38" fill="none" ${s}/>`, '雨傘']);
+    if (o.rain) small.push([`<path d="M-44 2Q-36 -40 0 -42Q36 -40 44 2Q30 -8 22 2Q10 -8 0 2Q-10 -8 -22 2Q-30 -8 -44 2Z" fill="${o.cUmb}" ${s}/><path d="M0 2V34Q2 44 12 38" fill="none" ${s}/>`, '雨伞']);
     else if (o.sun) small.push([`<path d="M-42 12Q0 26 42 12Q30 2 24 2Q22 -28 0 -28Q-22 -28 -24 2Q-30 2 -42 12Z" fill="${o.cUmb}" ${s}/><path d="M-24 0Q0 10 24 0" fill="none" ${s}/>`, '帽子']);
     small.forEach((it, i) => { const x = w * (i + .5) / small.length; g += `<g transform="translate(${x} 306)">${it[0]}</g>` + t(x, 376, it[1]); });
-    return `<svg viewBox="0 0 ${w} 390" role="img" aria-label="明日穿搭示意圖">${g}</svg>`;
+    return `<svg viewBox="0 0 ${w} 390" role="img" aria-label="明日穿搭示意图">${g}</svg>`;
   }
   root.Art = { card, back, outfit, star };
 })(window);

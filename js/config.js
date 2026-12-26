@@ -1,2 +1,2 @@
-// 大模型後端網址，例如 'https://example.com'。留空時不顯示深度解讀。
+// 大模型后端网址，例如 'https://example.com'。留空时不显示深度解读。
 window.TAROT_API = '';
