@@ -198,12 +198,12 @@ function forecast(r, dom, k, half) {
   return out;
 }
 /* ---------- 大模型深度解读 ---------- */
-const aiBox = () => window.TAROT_API ? `<section class="band paper" id="ai"><h2>深度解读</h2><p id="ai-note">由大模型依你的牌、八字、星盘和天气写成长篇解读。会把这些结果和你的问题传给模型供应商；出生日期、时间和城市不会直接送出，但八字本身可以推回生日。</p><form id="ai-form"><label>通行码<input type="password" id="ai-pass" autocomplete="off" required></label><button class="go" id="ai-go">产生深度解读</button></form><p id="ai-err" role="alert"></p><div id="ai-out"></div></section>` : '';
+const aiBox = () => window.TAROT_API ? `<section class="band paper" id="ai"><h2>深度解读</h2><p id="ai-note">由大模型依你的牌、八字、星盘和天气写成长篇解读。会把这些结果和你的问题传给模型供应商；出生日期、时间和城市不会直接送出，但八字本身可以推回生日。</p><form id="ai-form"><label>通行码<input type="password" id="ai-pass" autocomplete="off" required></label><button class="go" id="ai-go">生成深度解读</button></form><p id="ai-err" role="alert"></p><div id="ai-out"></div></section>` : '';
 const rich = s => esc(s).split(/\n{2,}/).map(b => b.split('\n').map(l => l.startsWith('#') ? `<h3>${l.replace(/^#+\s*/, '')}</h3>` : /^[-*] /.test(l) ? `<p class="li">${l.slice(2)}</p>` : l.trim() ? `<p>${l}</p>` : '').join('')).join('').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 const AIERR = { passcode: '通行码不对。', locked: '试错太多次，十分钟后再试。', quota: '今天的次数用完了，明天再来。', busy: '正在产生其他解读，稍等一下再按。', model: '模型暂时没有回应，请稍后再试。' };
 function bindAI(rd, facts) {
   if (!$('ai')) return; const out = $('ai-out'), err = $('ai-err'), go = $('ai-go');
-  $('ai-pass').value = store.get('pass', ''); if (rd.ai) { out.innerHTML = rich(rd.ai); go.textContent = '重新产生'; }
+  $('ai-pass').value = store.get('pass', ''); if (rd.ai) { out.innerHTML = rich(rd.ai); go.textContent = '重新生成'; }
   $('ai-form').addEventListener('submit', async e => {
     e.preventDefault(); if (go.disabled) return; go.disabled = true; go.textContent = '解读中'; err.textContent = ''; out.textContent = '正在把牌和命盘放在一起看，通常要等十几秒才会出现第一段。';
     let text = '', done = false;
@@ -214,9 +214,9 @@ function bindAI(rd, facts) {
       const rd1 = r.body.getReader(), dec = new TextDecoder();
       for (;;) { const c = await rd1.read(); if (c.done) break; text += dec.decode(c.value, { stream: true }); out.innerHTML = rich(text); }
       done = true;
-    } catch (x) { err.textContent = AIERR[x.message] || (text ? '内容中断了，可以重新产生。' : '连不上解读服务，请稍后再试。'); if (!text) out.innerHTML = rd.ai ? rich(rd.ai) : ''; }
+    } catch (x) { err.textContent = AIERR[x.message] || (text ? '内容中断了，可以重新生成。' : '连不上解读服务，请稍后再试。'); if (!text) out.innerHTML = rd.ai ? rich(rd.ai) : ''; }
     if (done) { rd.ai = text; store.set('history', store.get('history', []).map(x => x.id === rd.id ? { ...x, ai: text } : x)); }
-    go.disabled = false; go.textContent = '重新产生';
+    go.disabled = false; go.textContent = '重新生成';
   });
 }
 const fcard = (k, pos) => ({ 位置: pos, 牌: cname(k), 关键字: face(k).kw });
@@ -236,7 +236,7 @@ function renderFull(rd) {
   const L = r.lucky, main = T.color[L.el][L.seed % 3], avoid = T.color[L.avoid].map(c => c[0]).join('、');
   const o = w && dress(p, r, w, k[0]), ink = inkOn(main[1]);
   const wxHtml = w ? `<div class="wx"><b>${w.manual ? '' : sky(w.code) + '　'}${Math.round(w.min)} 到 ${Math.round(w.max)}°C</b></div><p>${esc(p.now.name)}${w.manual ? '，依你输入的气温' : `，体感 ${Math.round(w.fmin)} 到 ${Math.round(w.fmax)}°C，降雨概率 ${w.rain}%，最大风速 ${Math.round(w.wind)} km/h，紫外线指数 ${Math.round(w.uv)}`}。</p>`
-    : `<p>没有取得天气预报。可以重试，或自己输入明天的气温来产生穿搭。</p><form class="manual" id="mform"><label>最低温 °C<input type="number" id="mmin" min="-40" max="50" required></label><label>最高温 °C<input type="number" id="mmax" min="-40" max="50" required></label><label class="check"><input type="checkbox" id="mrain">会下雨</label><button>产生穿搭</button><button type="button" data-a="retry">重试天气</button></form>`;
+    : `<p>没有取得天气预报。可以重试，或自己输入明天的气温来生成穿搭。</p><form class="manual" id="mform"><label>最低温 °C<input type="number" id="mmin" min="-40" max="50" required></label><label>最高温 °C<input type="number" id="mmax" min="-40" max="50" required></label><label class="check"><input type="checkbox" id="mrain">会下雨</label><button>产生穿搭</button><button type="button" data-a="retry">重试天气</button></form>`;
   const EC = ['#5d8a58', '#cf3518', '#b9822d', '#8b8791', '#24465c'], bz = r.bz, el = a => a.map(i => E.EL[i]).join('、');
   const signs = Object.entries(r.nat).map(([n, v]) => { const t = T.sign[v.sign]; return [n === 'Asc' ? '上升' : E.PLANETS[n], `${t[0]} ${v.deg}°`, n === 'Sun' ? t[1] : n === 'Moon' ? t[2] + (v.unsure ? '（当天月亮换座，没有出生时间无法确定）' : '') : n === 'Asc' ? t[3] : { Mercury: '思考与沟通', Venus: '喜好与爱情', Mars: '行动与冲劲', Jupiter: '扩张与好运', Saturn: '责任与课题' }[n]]; });
   const doms = E.DOM.map((dom, i) => ({ dom, a: k[1 + i], b: k[4 + i], ta: forecast(r, dom, k[1 + i], true), tb: forecast(r, dom, k[4 + i], false) }));
