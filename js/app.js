@@ -109,8 +109,8 @@ $('form').addEventListener('submit', e => {
     const d = $('date').value;
     if (!d || d > today() || d < '1901-01-01') { err('请填写出生日期。'); return $('date').focus(); }
     if (!$('notime').checked && !$('time').value) { err('请填写出生时间，或勾选不知道出生时间。'); return $('time').focus(); }
-    for (const k of ['born', 'now']) if (!city[k] && (k === 'born' || $(k).value.trim())) { err(k === 'born' ? '请从列表选择出生城市。' : '请从列表选择明天所在城市，或清空，按出生城市查天气。'); return $(k).focus(); }
-    profile = { date: d, time: $('notime').checked ? '' : $('time').value, city: city.born, now: city.now || city.born, gender: $('gender').value, wear: $('wear').value, occ: $('occ').value, trueSolar: $('solar').checked };
+    for (const k of ['born', 'now']) if (!city[k]) { err(k === 'born' ? '请从列表选择出生城市。' : '请从列表选择明天所在城市。'); return $(k).focus(); }
+    profile = { date: d, time: $('notime').checked ? '' : $('time').value, city: city.born, now: city.now, gender: $('gender').value, wear: $('wear').value, occ: $('occ').value, trueSolar: $('solar').checked };
   }
   err(''); saveForm();
   S = { key, q: $('q').value.trim(), profile, picks: [], rev: $('rev').checked, wx: profile ? getWeather(profile.now).catch(() => null) : Promise.resolve(null) };
