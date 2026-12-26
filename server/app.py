@@ -5,6 +5,7 @@
 import hmac
 import json
 import os
+import re
 import threading
 import time
 from urllib.parse import unquote
@@ -28,7 +29,7 @@ SYSTEM = """你是一位经验丰富的塔罗师，也懂西洋占星与八字�
   - 先判断它问的是哪件事、哪段时间，再挑有关的牌、月份、十神和行运当依据。没写时间，就按这件事合理的时间长度来谈，不要默认成明天；只有问到今天或明天，才以明日资料为主。
   - 问“什么时候”就给出具体月份和理由；问二选一就比较两边并说出倾向，两边的资料不足时说明还要弄清楚什么；问“怎么办”就给出步骤。
   - 问题里没说的个人情况不要假设，用“如果……”分开讲。
-  - 与问题无关的领域不要逐项写。type 是 full 时，最后用一小段（150 字以内）带过明天的运势和穿搭。约 1200 到 2200 字。
+  - 与问题无关的领域不要写。资料里没有明日运势、天气或穿搭时，不要提明天，也不要自己补。约 1200 到 2200 字。
 - “question”是空的，而且 type 是 full 时，依序写：明日运势、明日穿搭与幸运色、半年与一年的事业、感情、个人发展、最后的整体建议。约 2500 到 3500 字。
 - “question”是空的其他牌阵：逐张解读牌与位置的关系，再讲牌与牌之间的整体故事和建议。约 1000 到 1800 字。
 - 把不同系统的线索连起来讲。牌面和八字、星象互相矛盾时，直接说出矛盾并解释怎么取舍。
@@ -36,6 +37,21 @@ SYSTEM = """你是一位经验丰富的塔罗师，也懂西洋占星与八字�
 - 语气温暖坦率，对未来用“倾向”“容易”这类说法，不说注定，也不恐吓。
 - 问题涉及医疗、法律、投资时，谈心态、节奏和该找谁确认，不给专业建议，不预测死亡、疾病或意外。
 - 格式只用“## 小标题”、段落和少量“- ”条列。直接从第一个小标题开始，不要开场白。"""
+
+DAY_WORDS = re.compile("今天|今日|今晚|今早|明天|明日|明早|明晚")
+DAY_KEYS = ("明日", "明日日期", "date", "幸运", "天气", "穿搭")
+
+
+def relevant(data):
+    """问的不是今天或明天，就拿掉明天的牌、天气和穿搭，免得模型把问题和明天扯在一起。"""
+    q = str(data.get("question") or "").strip()
+    if not q or DAY_WORDS.search(q):
+        return data
+    out = {k: v for k, v in data.items() if k not in DAY_KEYS}
+    if isinstance(data["cards"], list):
+        out["cards"] = [c for c in data["cards"] if not (isinstance(c, dict) and c.get("位置") == "明天")] or data["cards"]
+    return out
+
 
 lock = threading.Lock()
 slots = threading.BoundedSemaphore(2)
@@ -159,7 +175,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if not take_quota():
                 return self.fail(429, "quota")
-            text = json.dumps(data, ensure_ascii=False)
+            text = json.dumps(relevant(data), ensure_ascii=False)
             for piece in (stream_claude if PROVIDER == "claude" else stream_openai)(text):
                 if not started:
                     self.head(200, "text/plain; charset=utf-8")

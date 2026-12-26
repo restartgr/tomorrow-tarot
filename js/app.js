@@ -217,9 +217,11 @@ function forecast(r, dom, k, half) {
 const aiBox = () => window.TAROT_API ? `<section class="band paper" id="ai"><h2>深度解读</h2><p id="ai-note">由大模型依你的牌、八字、星盘和天气写成长篇解读。会把这些结果和你的问题传给模型供应商；出生日期、时间和城市不会直接送出，但八字本身可以推回生日。</p><form id="ai-form"><label>通行码<input type="password" id="ai-pass" autocomplete="off" required></label><button class="go" id="ai-go">生成深度解读</button></form><p id="ai-err" role="alert"></p><div id="ai-out"></div></section>` : '';
 const rich = s => esc(s).split(/\n{2,}/).map(b => b.split('\n').map(l => l.startsWith('#') ? `<h3>${l.replace(/^#+\s*/, '')}</h3>` : /^[-*] /.test(l) ? `<p class="li">${l.slice(2)}</p>` : l.trim() ? `<p>${l}</p>` : '').join('')).join('').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 const AIERR = { passcode: '通行码不对。', locked: '试错太多次，十分钟后再试。', quota: '今天的次数用完了，明天再来。', busy: '正在生成其他解读，稍等一下再按。', model: '模型暂时没有回应，请稍后再试。' };
+// 深度解读的写法版本；写了问题却是旧写法的，收起来并提示重新生成
+const AIV = 3, saved = rd => rd.q && rd.aiv !== AIV ? `<p><b>这篇是旧写法，会把你的问题和明天混在一起。点“重新生成”，会用同样的牌只回答你的问题。</b></p><details><summary>看旧内容</summary>${rich(rd.ai)}</details>` : rich(rd.ai);
 function bindAI(rd, facts) {
   if (!$('ai')) return; const out = $('ai-out'), err = $('ai-err'), go = $('ai-go');
-  $('ai-pass').value = store.get('pass', ''); if (rd.ai) { out.innerHTML = rich(rd.ai); go.textContent = '重新生成'; }
+  $('ai-pass').value = store.get('pass', ''); if (rd.ai) { out.innerHTML = saved(rd); go.textContent = '重新生成'; }
   $('ai-form').addEventListener('submit', async e => {
     e.preventDefault(); if (go.disabled) return; go.disabled = true; go.textContent = '解读中'; err.textContent = ''; out.textContent = '正在把牌和命盘放在一起看，通常要等十几秒才会出现第一段。';
     let text = '', done = false;
@@ -230,8 +232,8 @@ function bindAI(rd, facts) {
       const rd1 = r.body.getReader(), dec = new TextDecoder();
       for (;;) { const c = await rd1.read(); if (c.done) break; text += dec.decode(c.value, { stream: true }); out.innerHTML = rich(text); }
       done = true;
-    } catch (x) { err.textContent = AIERR[x.message] || (text ? '内容中断了，可以重新生成。' : '连不上解读服务，请稍后再试。'); if (!text) out.innerHTML = rd.ai ? rich(rd.ai) : ''; }
-    if (done) { rd.ai = text; store.set('history', store.get('history', []).map(x => x.id === rd.id ? { ...x, ai: text } : x)); }
+    } catch (x) { err.textContent = AIERR[x.message] || (text ? '内容中断了，可以重新生成。' : '连不上解读服务，请稍后再试。'); if (!text) out.innerHTML = rd.ai ? saved(rd) : ''; }
+    if (done) { rd.ai = text; rd.aiv = AIV; store.set('history', store.get('history', []).map(x => x.id === rd.id ? { ...x, ai: text, aiv: AIV } : x)); }
     go.disabled = false; go.textContent = '重新生成';
   });
 }
