@@ -10,7 +10,8 @@ const SPREADS = {
   celtic: { n: '凯尔特十字', d: '十张牌，深入一件事', pos: [['现况', '事情的核心'], ['阻碍', '横在面前的力量'], ['目标', '你意识到的期望'], ['根基', '潜藏的原因'], ['过去', '正在离开的影响'], ['近期', '即将靠近的事'], ['自己', '你的态度与位置'], ['环境', '他人与外在条件'], ['希望与恐惧', '你既期待又担心的'], ['结果', '顺着走会到的地方']] }
 };
 // 城市数据库只认简体，送出前转换地名常用字
-const SIMP = {}; '橫横濱滨杭杭重重哈哈爾尔瀋沈屏屏花花蓮莲溫温華华舊旧墨墨林林雲云投投竹竹園园東东華华倫伦多多磯矶澤泽廣广東东蘇苏無无寧宁濟济鄭郑陽阳龍龙長长門门濱滨連连瀋沈漢汉島岛灣湾義义蘭兰貴贵陰阴煙烟臺台縣县鎮镇莊庄興兴嶺岭齊齐馬马紐纽約约倫伦羅罗維维爾尔麗丽聖圣達达錫锡溫温廈厦鹽盐揚扬紹绍銀银順顺韓韩國国曉晓遼辽營营鐵铁開开贛赣饒饶榮荣濰潍淵渊頭头慶庆雲云歐欧薩萨諾诺內内羅罗盧卢漁渔風风儀仪樂乐鳳凤'.match(/../gu).forEach(x => { SIMP[x[0]] = x[1]; });
+const SIMP = {}; '崑昆橫横濱滨杭杭重重哈哈爾尔瀋沈屏屏花花蓮莲溫温華华舊旧墨墨林林雲云投投竹竹園园東东華华倫伦多多磯矶澤泽廣广東东蘇苏無无寧宁濟济鄭郑陽阳龍龙長长門门濱滨連连瀋沈漢汉島岛灣湾義义蘭兰貴贵陰阴煙烟臺台縣县鎮镇莊庄興兴嶺岭齊齐馬马紐纽約约倫伦羅罗維维爾尔麗丽聖圣達达錫锡溫温廈厦鹽盐揚扬紹绍銀银順顺韓韩國国曉晓遼辽營营鐵铁開开贛赣饒饶榮荣濰潍淵渊頭头慶庆雲云歐欧薩萨諾诺內内羅罗盧卢漁渔風风儀仪樂乐鳳凤'.match(/../gu).forEach(x => { SIMP[x[0]] = x[1]; });
+(window.T2S || '').match(/../gu)?.forEach(x => { SIMP[x[0]] ??= x[1]; });
 const simp = s => [...s].map(c => SIMP[c] || c).join('');
 const CITY = '北京,beijing|39.90|116.41|Asia/Shanghai;上海,shanghai|31.23|121.47|Asia/Shanghai;广州,廣州,guangzhou|23.13|113.26|Asia/Shanghai;深圳,shenzhen|22.54|114.06|Asia/Shanghai;成都,chengdu|30.57|104.07|Asia/Shanghai;重庆,重慶,chongqing|29.56|106.55|Asia/Shanghai;杭州,hangzhou|30.27|120.16|Asia/Shanghai;武汉,武漢,wuhan|30.59|114.31|Asia/Shanghai;西安,xian|34.34|108.94|Asia/Shanghai;南京,nanjing|32.06|118.80|Asia/Shanghai;苏州,suzhou|31.30|120.59|Asia/Shanghai;天津,tianjin|39.09|117.20|Asia/Shanghai;长沙,長沙,changsha|28.23|112.94|Asia/Shanghai;郑州,zhengzhou|34.75|113.63|Asia/Shanghai;青岛,青島,qingdao|36.07|120.38|Asia/Shanghai;济南,jinan|36.65|117.12|Asia/Shanghai;沈阳,瀋陽,shenyang|41.81|123.43|Asia/Shanghai;大连,大連,dalian|38.91|121.61|Asia/Shanghai;哈尔滨,哈爾濱,haerbin|45.80|126.53|Asia/Shanghai;长春,changchun|43.82|125.32|Asia/Shanghai;合肥,hefei|31.82|117.23|Asia/Shanghai;福州,fuzhou|26.07|119.30|Asia/Shanghai;厦门,廈門,xiamen|24.48|118.09|Asia/Shanghai;南昌,nanchang|28.68|115.86|Asia/Shanghai;昆明,kunming|25.04|102.71|Asia/Shanghai;贵阳,guiyang|26.65|106.63|Asia/Shanghai;南宁,nanning|22.82|108.37|Asia/Shanghai;海口,haikou|20.04|110.32|Asia/Shanghai;三亚,sanya|18.25|109.51|Asia/Shanghai;石家庄,shijiazhuang|38.04|114.51|Asia/Shanghai;太原,taiyuan|37.87|112.55|Asia/Shanghai;呼和浩特,huhehaote|40.84|111.75|Asia/Shanghai;兰州,lanzhou|36.06|103.83|Asia/Shanghai;西宁,xining|36.62|101.78|Asia/Shanghai;银川,yinchuan|38.49|106.23|Asia/Shanghai;乌鲁木齐,wulumuqi|43.83|87.62|Asia/Shanghai;拉萨,lasa|29.65|91.14|Asia/Shanghai;宁波,ningbo|29.87|121.54|Asia/Shanghai;温州,wenzhou|28.00|120.67|Asia/Shanghai;无锡,wuxi|31.49|120.31|Asia/Shanghai;常州,changzhou|31.81|119.97|Asia/Shanghai;南通,nantong|31.98|120.89|Asia/Shanghai;徐州,xuzhou|34.20|117.28|Asia/Shanghai;扬州,yangzhou|32.39|119.41|Asia/Shanghai;嘉兴,jiaxing|30.75|120.76|Asia/Shanghai;绍兴,shaoxing|30.00|120.58|Asia/Shanghai;金华,jinhua|29.08|119.65|Asia/Shanghai;台州,taizhou|28.66|121.42|Asia/Shanghai;东莞,dongguan|23.02|113.75|Asia/Shanghai;佛山,foshan|23.02|113.12|Asia/Shanghai;珠海,zhuhai|22.27|113.58|Asia/Shanghai;中山,zhongshan|22.52|113.39|Asia/Shanghai;惠州,huizhou|23.11|114.42|Asia/Shanghai;汕头,shantou|23.35|116.68|Asia/Shanghai;泉州,quanzhou|24.87|118.68|Asia/Shanghai;烟台,yantai|37.46|121.45|Asia/Shanghai;潍坊,weifang|36.71|119.16|Asia/Shanghai;临沂,linyi|35.10|118.36|Asia/Shanghai;洛阳,luoyang|34.62|112.45|Asia/Shanghai;唐山,tangshan|39.63|118.18|Asia/Shanghai;保定,baoding|38.87|115.47|Asia/Shanghai;襄阳,xiangyang|32.01|112.12|Asia/Shanghai;宜昌,yichang|30.69|111.29|Asia/Shanghai;株洲,zhuzhou|27.83|113.13|Asia/Shanghai;桂林,guilin|25.27|110.29|Asia/Shanghai;柳州,liuzhou|24.33|109.41|Asia/Shanghai;绵阳,mianyang|31.47|104.68|Asia/Shanghai;遵义,zunyi|27.73|106.93|Asia/Shanghai;芜湖,wuhu|31.35|118.43|Asia/Shanghai;赣州,ganzhou|25.83|114.93|Asia/Shanghai;吉林,jilin|43.84|126.55|Asia/Shanghai;包头,baotou|40.66|109.84|Asia/Shanghai;大理,dali|25.61|100.27|Asia/Shanghai;香港,hong kong|22.32|114.17|Asia/Hong_Kong;澳門,澳门|22.20|113.55|Asia/Macau;東京,东京,tokyo|35.69|139.69|Asia/Tokyo;橫濱,横滨,横浜|35.44|139.64|Asia/Tokyo;大阪,osaka|34.69|135.50|Asia/Tokyo;京都,kyoto|35.01|135.77|Asia/Tokyo;名古屋|35.18|136.91|Asia/Tokyo;福岡,福冈|33.59|130.40|Asia/Tokyo;札幌|43.06|141.35|Asia/Tokyo;新加坡,singapore|1.35|103.82|Asia/Singapore;吉隆坡|3.14|101.69|Asia/Kuala_Lumpur;曼谷|13.76|100.50|Asia/Bangkok;首爾,首尔|37.57|126.98|Asia/Seoul;倫敦,伦敦,london|51.51|-0.13|Europe/London;巴黎,paris|48.85|2.35|Europe/Paris;紐約,纽约,new york|40.71|-74.01|America/New_York;洛杉磯,洛杉矶|34.05|-118.24|America/Los_Angeles;舊金山,旧金山|37.77|-122.42|America/Los_Angeles;溫哥華,温哥华|49.28|-123.12|America/Vancouver;多倫多,多伦多|43.65|-79.38|America/Toronto;悉尼,雪梨,sydney|-33.87|151.21|Australia/Sydney;墨爾本,墨尔本|-37.81|144.96|Australia/Melbourne;台北,臺北,taipei|25.03|121.57|Asia/Taipei;新北,板橋|25.01|121.46|Asia/Taipei;桃園|24.99|121.31|Asia/Taipei;基隆|25.13|121.74|Asia/Taipei;宜蘭|24.75|121.75|Asia/Taipei;苗栗|24.56|120.82|Asia/Taipei;彰化|24.08|120.54|Asia/Taipei;南投|23.91|120.69|Asia/Taipei;雲林,斗六|23.71|120.54|Asia/Taipei;嘉義|23.48|120.45|Asia/Taipei;屏東|22.67|120.49|Asia/Taipei;台東,臺東|22.76|121.14|Asia/Taipei;新竹|24.80|120.97|Asia/Taipei;台中,臺中|24.15|120.67|Asia/Taipei;台南,臺南|22.99|120.21|Asia/Taipei;高雄|22.62|120.31|Asia/Taipei;花蓮|23.98|121.60|Asia/Taipei'
   .split(';').map(x => { const [n, lat, lon, tz] = x.split('|'), a = n.split(','); return { name: simp(a[0]), key: (n + ',' + simp(n)).toLowerCase(), lat: +lat, lon: +lon, tz }; });
@@ -27,7 +28,20 @@ const spreadKey = () => document.querySelector('[name=spread]:checked').value;
 const syncForm = () => { $('person').hidden = spreadKey() !== 'full'; $('time').disabled = $('notime').checked; };
 $('form').addEventListener('change', syncForm);
 
-const CN = CITY.filter(c => c.tz === 'Asia/Shanghai').length; // 没输入时只列国内城市，其他地方用搜索
+// 全国市、区县（js/places.js），一律用北京时间
+const PLACES = (window.PLACES || '').split('\n').filter(Boolean).flatMap(l => { const [sub, v] = l.split(':'); return v.split(' ').map(x => { const [name, py, lat, lon] = x.split(','); return { name, sub, key: name + ',' + py, lat: +lat, lon: +lon, tz: 'Asia/Shanghai' }; }); });
+const ALL = [...CITY, ...PLACES];
+const HOME = CITY.filter(c => c.tz === 'Asia/Shanghai');
+const AWAY = ['东京', '大阪', '京都', '香港', '澳门', '台北', '首尔', '新加坡', '曼谷', '吉隆坡', '伦敦', '巴黎', '纽约', '洛杉矶', '悉尼'].map(n => CITY.find(c => c.name === n)).filter(Boolean);
+// 没输入时的默认列表：明天可能在外地，国外常去的城市也排在前面
+const TOP = { born: HOME, now: [...HOME.slice(0, 8), ...AWAY, ...HOME.slice(8)] };
+const norm = t => { const q = simp(t.trim().toLowerCase()); return /^[a-z' ]+$/.test(q) && !CITY.some(c => c.key.includes(q)) ? q.replace(/[' ]/g, '') : q; };
+const bare = q => q.length > 2 ? q.replace(/(市|县|区)$/, '') : q;
+const isName = (c, q) => c.key.split(',').some(k => k === q || k === bare(q));
+function lookup(t) {
+  const q = norm(t), b = bare(q), rank = c => isName(c, q) ? 0 : c.key.split(',').some(k => k.startsWith(b)) ? 1 : c.key.includes(b) || (c.sub && ((c.sub + c.name).includes(b) || (b.length > c.name.length && b.endsWith(c.name) && c.sub.includes(b.slice(0, -c.name.length).replace(/[省市]$/, ''))))) ? 2 : 9;
+  return ALL.map(c => [rank(c), c]).filter(x => x[0] < 9).sort((x, y) => x[0] - y[0]).slice(0, 12).map(x => x[1]);
+}
 function combo(id) {
   const inp = $(id), box = $(id + '-list'); let timer, ctl, items = [], on = -1;
   const close = () => { box.hidden = true; inp.setAttribute('aria-expanded', 'false'); on = -1; };
@@ -39,14 +53,14 @@ function combo(id) {
   };
   const find = () => {
     const q = inp.value.trim().toLowerCase(); clearTimeout(timer); ctl?.abort();
-    const near = CITY.filter(c => !q || c.key.includes(q)).slice(0, q ? 6 : CN);
+    const near = q ? lookup(q) : TOP[id];
     show(near, q && !near.length ? '搜索中' : '');
     if (q.length < 2) return;
     timer = setTimeout(async () => {
       ctl = new AbortController();
       try {
         const j = await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language=zh&name=' + encodeURIComponent(simp(q)), { signal: ctl.signal })).json();
-        const far = (j.results || []).filter(r => r.timezone && !near.some(c => Math.abs(c.lat - r.latitude) + Math.abs(c.lon - r.longitude) < .3)).map(r => ({ name: r.name, sub: [r.admin1, r.country].filter(Boolean).join('，'), lat: r.latitude, lon: r.longitude, tz: r.timezone }));
+        const far = (j.results || []).filter(r => r.timezone && !(near.length && r.country_code === 'CN') && !near.some(c => Math.abs(c.lat - r.latitude) + Math.abs(c.lon - r.longitude) < .3)).map(r => ({ name: r.name, sub: [r.admin1, r.country].filter(Boolean).join('，'), lat: r.latitude, lon: r.longitude, tz: r.timezone }));
         if (document.activeElement === inp) show([...near, ...far], near.length + far.length ? '' : '找不到这个城市，试试英文名称或附近的大城市');
       } catch (e) { if (e.name !== 'AbortError' && !near.length) show([], '城市搜索暂时连不上，请改选附近的大城市'); }
     }, 300);
@@ -54,7 +68,7 @@ function combo(id) {
   inp.addEventListener('input', () => { city[id] = null; find(); });
   inp.addEventListener('focus', () => { if (!city[id]) find(); });
   inp.addEventListener('blur', () => setTimeout(() => {
-    if (!city[id] && inp.value.trim()) { const q = inp.value.trim().toLowerCase(), c = CITY.find(c => c.key.split(',').some(k => k === q)); if (c) city[id] = c; }
+    if (!city[id] && inp.value.trim()) { const q = inp.value.trim().toLowerCase(), hit = ALL.filter(c => isName(c, norm(q))), c = CITY.find(c => isName(c, norm(q))) || (hit.length === 1 && hit[0]); if (c) { city[id] = c; inp.value = c.name; } }
     close();
   }, 160));
   inp.addEventListener('keydown', e => {
